@@ -113,7 +113,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
     <ul class="steps">
       <li><span class="n" style="background:#ff6b6b">1</span><span>Chụm ngón cái với ngón trỏ, kéo tay rồi buông ra để vẽ một dây.</span></li>
       <li><span class="n" style="background:#ffd166">2</span><span>Lướt nhanh ngón trỏ qua dây để gảy. Di tay chậm thì không kêu.</span></li>
-      <li><span class="n" style="background:#4cc9f0">3</span><span>Xòe bàn tay giữ yên 2 giây để xóa hết dây.</span></li>
+      <li><span class="n" style="background:#4cc9f0">3</span><span>Xòe cả bàn tay giữ yên để khóa hoặc mở vẽ dây.</span></li>
     </ul>
     <button class="btn main" id="b-cam">Bật camera và chơi</button>
     <button class="btn" id="b-touch">Chơi bằng chuột hoặc chạm màn hình</button>
@@ -200,6 +200,7 @@ let savedStrings=null, lastCleared=null;
 let lesson=null;          // {song, pos, done}
 let mode=null;            // "cam" | "touch"
 let tool="draw";          // chỉ dùng khi chơi bằng chuột/chạm
+let drawEnabled=true;     // chế độ camera: cho phép chụm ngón vẽ dây
 let particles=[];
 let landmarker=null, mirror=true, lastVideoTime=-1, camDevices=[], camIdx=0;
 const hands={};           // theo từng bàn tay
@@ -284,7 +285,7 @@ function processHands(res,now){
     const P=h.pts, size=dist(P[0],P[9])||1, pd=dist(P[4],P[8])/size;
     const mid={x:(P[4].x+P[8].x)/2,y:(P[4].y+P[8].y)/2};
     /* chụm ngón để vẽ dây */
-    if(!lesson){
+    if(!lesson&&drawEnabled){
       if(!h.pinch&&pd<.28){h.pinch=true;h.start=mid;h.pinchT=now;}
       else if(h.pinch&&pd>.45){
         h.pinch=false;
@@ -295,12 +296,12 @@ function processHands(res,now){
     } else h.pinch=false;
     /* chỉ ngón trỏ gảy, và phải lướt đủ nhanh mới kêu */
     if(h.prev&&!h.pinch) sweep(key+8,h.prev[1],P[8],dt,now,.14);
-    /* xòe tay giữ yên để xóa hết */
+    /* xòe tay giữ yên để khóa / mở vẽ dây */
     const ext=[[8,6],[12,10],[16,14],[20,18]].every(([t,q])=>dist(P[t],P[0])>dist(P[q],P[0])*1.12);
     const open=ext&&!h.pinch&&pd>.6&&dist(P[8],P[20])/size>.75;
-    if(open&&!lesson&&strings.length&&h.armed){
+    if(open&&!lesson&&h.armed){
       if(!h.palmAt||dist(h.palmAt,P[9])>Math.hypot(W,H)*.035){h.palmAt=P[9];h.palmT=now;}
-      else if(now-h.palmT>2000){clearAll();h.armed=false;h.palmAt=null;}
+      else if(now-h.palmT>1600){toggleDraw();h.armed=false;h.palmAt=null;}
     } else { h.palmAt=null; if(!open) h.armed=true; }
   });
   for(const k in hands) if(!seen[k]&&now-hands[k].t>400) delete hands[k];
@@ -388,10 +389,10 @@ function frame(now){
     TIPS.forEach(j=>{ctx.fillStyle=h.pinch&&(j===4||j===8)?"#ffb547":"#fff";ctx.globalAlpha=.9;ctx.beginPath();ctx.arc(P[j].x,P[j].y,j===8?11:8,0,7);ctx.fill();});
     ctx.globalAlpha=1;
     if(h.palmAt&&now-h.palmT>400){
-      const f=Math.min(1,(now-h.palmT)/2000);
+      const f=Math.min(1,(now-h.palmT)/1600);
       ctx.strokeStyle="rgba(255,255,255,.3)"; ctx.lineWidth=9; ctx.beginPath(); ctx.arc(P[9].x,P[9].y,46,0,7); ctx.stroke();
       ctx.strokeStyle="#ff6b6b"; ctx.beginPath(); ctx.arc(P[9].x,P[9].y,46,-Math.PI/2,-Math.PI/2+f*Math.PI*2); ctx.stroke();
-      ctx.fillStyle="#fff"; ctx.font="600 16px 'Be Vietnam Pro',sans-serif"; ctx.textAlign="center"; ctx.fillText("Giữ yên để xóa hết",P[9].x,P[9].y+74);
+      ctx.fillStyle="#fff"; ctx.font="600 16px 'Be Vietnam Pro',sans-serif"; ctx.textAlign="center"; ctx.fillText(drawEnabled?"Giữ yên để khóa vẽ dây":"Giữ yên để mở vẽ dây",P[9].x,P[9].y+74);
     }
   }
   /* tia sáng khi gảy */
@@ -419,12 +420,16 @@ function updateHint(){
       const c=add("span",noteLabel(n)); c.className="chip"; c.style.background=COL[n[0]];
     }
   } else if(!strings.length){
-    add("span",mode==="touch"?"Kéo một đường trên màn hình để vẽ dây, hoặc bấm Đàn có sẵn.":"Chụm ngón cái với ngón trỏ, kéo rồi buông để vẽ dây. Hoặc bấm Đàn có sẵn.");
+    add("span",mode==="touch"?"Kéo một đường trên màn hình để vẽ dây, hoặc bấm Đàn có sẵn.":(drawEnabled?"Chụm ngón cái với ngón trỏ, kéo rồi buông để vẽ dây. Hoặc bấm Đàn có sẵn.":"Vẽ dây đang khóa. Xòe bàn tay giữ yên để mở lại."));
   } else if(mode==="touch"&&tool==="draw") add("span","Đang vẽ dây. Bấm nút ở trên để chuyển sang gảy đàn.");
   else add("span",mode==="cam"?"Lướt nhanh ngón trỏ qua dây để gảy.":"Lướt ngón tay qua dây để gảy.");
   $("free-btns").hidden=!!lesson; $("lesson-btns").hidden=!lesson;
-  $("b-tool").hidden=mode!=="touch"||!!lesson;
-  $("b-tool").textContent=tool==="draw"?"Đang: Vẽ dây":"Đang: Gảy đàn";
+  $("b-tool").hidden=!mode||!!lesson;
+  $("b-tool").textContent=mode==="cam"?(drawEnabled?"Vẽ dây: Mở":"Vẽ dây: Khóa"):(tool==="draw"?"Đang: Vẽ dây":"Đang: Gảy đàn");
+}
+function toggleDraw(){
+  drawEnabled=!drawEnabled; updateHint();
+  toast(drawEnabled?"Đã mở vẽ dây: chụm ngón để vẽ.":"Đã khóa vẽ dây: chỉ gảy, không sinh dây mới.");
 }
 function clearAll(){
   if(!strings.length) return;
@@ -453,7 +458,7 @@ $("b-other").onclick=()=>{$("songs").hidden=false;};
 $("b-songs-close").onclick=()=>{$("songs").hidden=true;};
 $("b-again").onclick=()=>{if(lesson){lesson.pos=0;lesson.done=false;updateHint();}};
 $("b-exit").onclick=exitLesson;
-$("b-tool").onclick=()=>{tool=tool==="draw"?"play":"draw";updateHint();};
+$("b-tool").onclick=()=>{if(mode==="cam")toggleDraw();else{tool=tool==="draw"?"play":"draw";updateHint();}};
 document.querySelectorAll("[data-song]").forEach(b=>b.onclick=()=>startLesson(+b.dataset.song));
 
 function enter(m){
