@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Đàn Tay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Ý tưởng bố cục: một sân khấu tối phủ kín màn hình (hình camera soi gương),
+   dây đàn phát sáng nhiều màu; thanh chọn đàn ở trên, nút thao tác to ở dưới. */
+:root{
+  color-scheme:dark;
+  --bg:#0f1524; --bg2:#1b2540; --ink:#f7f1e6; --mute:#b9c0d4;
+  --accent:#ffb547; --accent-ink:#2a1a00; --panel:rgba(15,21,36,.78); --line:rgba(255,255,255,.16);
+  --display:"Baloo 2","Be Vietnam Pro",system-ui,sans-serif;
+  --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;background:radial-gradient(120% 90% at 50% 10%,var(--bg2),var(--bg))}
+#cam{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+
+.bar{position:fixed;left:0;right:0;display:flex;gap:10px;padding:10px 12px;align-items:center;justify-content:center;flex-wrap:wrap;pointer-events:none}
+.bar>*{pointer-events:auto}
+#top{top:0}
+#bottom{bottom:0;padding-bottom:14px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;backdrop-filter:blur(8px)}
+.seg button{background:transparent;border-radius:999px;padding:9px 16px;font-family:var(--display);font-weight:600;font-size:18px;min-height:46px;color:var(--mute)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 18px;min-height:58px;min-width:132px;
+  font-family:var(--display);font-weight:600;font-size:19px;backdrop-filter:blur(8px)}
+.btn:active{transform:scale(.97)}
+.btn.main{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.small{min-width:0;min-height:46px;font-size:16px;padding:8px 14px;border-radius:999px}
+
+#hint{position:fixed;left:50%;transform:translateX(-50%);top:70px;max-width:min(92vw,640px);text-align:center;
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px 16px;font-size:17px;pointer-events:none}
+#hint b{color:var(--accent);font-family:var(--display);font-size:22px}
+#hint .chip{display:inline-block;padding:0 12px;border-radius:999px;color:#10131c;font-family:var(--display);font-weight:800;font-size:24px;margin-left:6px}
+
+#toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#fff;color:#1a1f2e;border-radius:16px;
+  padding:10px 14px 10px 18px;display:flex;gap:12px;align-items:center;font-weight:600;max-width:92vw;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+#toast button{background:#1a1f2e;color:#fff;border-radius:12px;padding:8px 14px;min-height:44px;font-weight:600}
+
+.cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(9,13,24,.82);backdrop-filter:blur(6px);overflow:auto;touch-action:pan-y}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:26px;padding:26px 24px;max-width:560px;width:100%;display:flex;flex-direction:column;gap:14px}
+.card h1{font-family:var(--display);font-weight:800;font-size:44px;line-height:1;margin:0;color:var(--accent)}
+.card h2{font-family:var(--display);font-weight:800;font-size:28px;margin:0}
+.card p{margin:0;color:var(--mute)}
+.steps{display:flex;flex-direction:column;gap:10px;margin:4px 0;padding:0;list-style:none}
+.steps li{display:flex;gap:12px;align-items:center;color:var(--ink)}
+.steps .n{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:20px;color:#10131c}
+.card .btn{width:100%}
+#err{color:#ffb4a8;font-weight:600}
+</style>
+<meta name="claude:search" content="Đàn Tay là trò chơi đánh đàn bằng bàn tay trước camera. Người chơi chụm ngón tay để vẽ dây đàn trên màn hình rồi lướt ngón tay qua dây để gảy, đổi được tiếng đàn tranh, guitar, đàn hạc và có chế độ tập bài cho trẻ em và người lớn tuổi.">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<video id="cam" playsinline muted></video>
+
+<div class="bar" id="top" hidden>
+  <div class="seg" role="group" aria-label="Chọn loại đàn">
+    <button id="i-tranh" aria-pressed="true">Đàn tranh</button>
+    <button id="i-guitar" aria-pressed="false">Guitar</button>
+    <button id="i-hac" aria-pressed="false">Đàn hạc</button>
+  </div>
+  <button class="btn small" id="b-tool" hidden>Đang: Vẽ dây</button>
+  <button class="btn small" id="b-flip" hidden>Đổi camera</button>
+</div>
+
+<div id="hint" hidden></div>
+
+<div class="bar" id="bottom" hidden>
+  <div class="bar" id="free-btns" style="position:static;padding:0">
+    <button class="btn" id="b-preset">Đàn có sẵn</button>
+    <button class="btn main" id="b-lesson">Tập bài</button>
+    <button class="btn" id="b-undo">Xóa dây cuối</button>
+    <button class="btn" id="b-clear">Xóa hết</button>
+  </div>
+  <div class="bar" id="lesson-btns" style="position:static;padding:0" hidden>
+    <button class="btn" id="b-again">Chơi lại từ đầu</button>
+    <button class="btn main" id="b-other">Bài khác</button>
+    <button class="btn" id="b-exit">Thoát tập bài</button>
+  </div>
+</div>
+
+<div id="toast" hidden><span id="toast-text"></span><button id="toast-btn" hidden></button></div>
+
+<div class="cover" id="songs" hidden>
+  <div class="card">
+    <h2>Chọn bài để tập</h2>
+    <p>Dây nào sáng lên thì gảy dây đó. Không cần vội, bài sẽ chờ.</p>
+    <button class="btn" data-song="0">Kìa con bướm vàng</button>
+    <button class="btn" data-song="1">Chú cừu con</button>
+    <button class="btn" data-song="2">Ngôi sao lấp lánh</button>
+    <button class="btn small" id="b-songs-close">Thôi, quay lại</button>
+  </div>
+</div>
+
+<div class="cover" id="start">
+  <div class="card">
+    <h1>Đàn Tay</h1>
+    <p>Vẽ dây đàn giữa không trung rồi gảy bằng ngón tay.</p>
+    <ul class="steps">
+      <li><span class="n" style="background:#ff6b6b">1</span><span>Chụm ngón cái với ngón trỏ, kéo tay rồi buông ra để vẽ một dây.</span></li>
+      <li><span class="n" style="background:#ffd166">2</span><span>Lướt ngón tay qua dây để gảy. Lướt nhanh thì tiếng to.</span></li>
+      <li><span class="n" style="background:#4cc9f0">3</span><span>Xòe bàn tay giữ yên 2 giây để xóa hết dây.</span></li>
+    </ul>
+    <button class="btn main" id="b-cam">Bật camera và chơi</button>
+    <button class="btn" id="b-touch">Chơi bằng chuột hoặc chạm màn hình</button>
+    <p id="err" hidden></p>
+    <p>Hình từ camera chỉ xử lý ngay trên máy này, không gửi đi đâu.</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ Nốt nhạc ============ */
+const SEMI={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const SOL={C:"Đô",D:"Rê",E:"Mi",F:"Fa",G:"Sol",A:"La",B:"Si"};
+const COL={C:"#ff6b6b",D:"#ff9f43",E:"#ffd166",F:"#5fd38d",G:"#4cc9f0",A:"#b28dff",B:"#ff8fd0"};
+function noteFreq(n){const m=12*(+n[1]+1)+SEMI[n[0]];return 440*Math.pow(2,(m-69)/12);}
+function noteLabel(n){const o=+n[1];return SOL[n[0]]+(o<4?"↓":o===5?"↑":o>5?"↑↑":"");}
+const FREE=["C4","D4","E4","G4","A4","C5","D5","E5","G5","A5","C6"];
+const PRESET=["C4","D4","E4","G4","A4","C5","D5"];
+const LESSON=["G3","C4","D4","E4","F4","G4","A4"];
+const SONGS=[
+ {name:"Kìa con bướm vàng",notes:"C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4 E4 F4 G4 G4 A4 G4 F4 E4 C4 G4 A4 G4 F4 E4 C4 C4 G3 C4 C4 G3 C4".split(" ")},
+ {name:"Chú cừu con",notes:"E4 D4 C4 D4 E4 E4 E4 D4 D4 D4 E4 G4 G4 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4".split(" ")},
+ {name:"Ngôi sao lấp lánh",notes:"C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4 G4 G4 F4 F4 E4 E4 D4 G4 G4 F4 F4 E4 E4 D4 C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4".split(" ")}
+];
+const MAX_STRINGS=14;
+
+/* ============ Âm thanh: tự tạo tiếng dây gảy ============ */
+const INSTR={
+  tranh:{soft:0,t60:2.6,dur:2.8,oct:1,bend:1.035,gain:.85},
+  guitar:{soft:1,t60:2.4,dur:2.6,oct:.5,bend:1,gain:1},
+  hac:{soft:3,t60:3.6,dur:3.6,oct:1,bend:1,gain:1.25}
+};
+let actx=null,master=null,instr="tranh";
+const bufCache={};
+function initAudio(){
+  if(actx){ if(actx.state==="suspended") actx.resume(); return; }
+  const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+  actx=new AC();
+  master=actx.createGain(); master.gain.value=.8;
+  const comp=actx.createDynamicsCompressor();
+  const delay=actx.createDelay(1); delay.delayTime.value=.17;
+  const fb=actx.createGain(); fb.gain.value=.22;
+  const wet=actx.createGain(); wet.gain.value=.16;
+  master.connect(comp); master.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(comp);
+  comp.connect(actx.destination);
+}
+function makeBuffer(freq,p){
+  const sr=actx.sampleRate, N=Math.max(2,Math.floor(sr/freq-.5)), len=Math.floor(sr*p.dur);
+  const ring=new Float32Array(N); let mean=0;
+  for(let i=0;i<N;i++){ring[i]=Math.random()*2-1;mean+=ring[i];}
+  mean/=N; for(let i=0;i<N;i++) ring[i]-=mean;
+  for(let k=0;k<p.soft;k++){let prev=ring[N-1];for(let i=0;i<N;i++){const c=ring[i];ring[i]=(c+prev)/2;prev=c;}}
+  const g=Math.pow(.001,N/(sr*p.t60));
+  const buf=actx.createBuffer(1,len,sr), out=buf.getChannelData(0);
+  let pos=0,peak=0;
+  for(let i=0;i<len;i++){
+    const v=ring[pos]; out[i]=v; const nx=pos+1===N?0:pos+1;
+    ring[pos]=g*.5*(v+ring[nx]); pos=nx;
+    const a=v<0?-v:v; if(a>peak) peak=a;
+  }
+  const fade=Math.floor(sr*.06), k=peak>0?.9/peak:1;
+  for(let i=0;i<len;i++){out[i]*=k; if(i>len-fade) out[i]*=(len-i)/fade;}
+  return {buf,rate:freq*(N+.5)/sr};
+}
+function playNote(note,vel){
+  if(!actx) return;
+  if(actx.state==="suspended") actx.resume();
+  const p=INSTR[instr], key=instr+note;
+  let b=bufCache[key]; if(!b) b=bufCache[key]=makeBuffer(noteFreq(note)*p.oct,p);
+  const src=actx.createBufferSource(); src.buffer=b.buf;
+  const t=actx.currentTime;
+  if(p.bend!==1){src.playbackRate.setValueAtTime(b.rate*p.bend,t);src.playbackRate.exponentialRampToValueAtTime(b.rate,t+.1);}
+  else src.playbackRate.value=b.rate;
+  const g=actx.createGain(); g.gain.value=Math.max(.2,Math.min(1,vel))*p.gain;
+  src.connect(g); g.connect(master); src.start();
+}
+
+/* ============ Trạng thái ============ */
+const $=id=>document.getElementById(id);
+const cv=$("stage"), ctx=cv.getContext("2d"), video=$("cam");
+let W=0,H=0,dpr=1;
+let strings=[];           // {a:{x,y}, b:{x,y} (tỉ lệ 0..1), note, amp, ph, hits:{}}
+let savedStrings=null, lastCleared=null;
+let lesson=null;          // {song, pos, done}
+let mode=null;            // "cam" | "touch"
+let tool="draw";          // chỉ dùng khi chơi bằng chuột/chạm
+let particles=[];
+let landmarker=null, mirror=true, lastVideoTime=-1, camDevices=[], camIdx=0;
+const hands={};           // theo từng bàn tay
+const pointers={};        // theo từng ngón chạm / chuột
+let preview=[];           // các dây đang kéo dở
+
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=cv.clientWidth,h=cv.clientHeight;
+  if(w!==W||h!==H||cv.width!==Math.round(w*dpr)){W=w;H=h;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+}
+const px=p=>({x:p.x*W,y:p.y*H});
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+/* ============ Dây đàn ============ */
+function addString(a,b,note){
+  if(strings.length>=MAX_STRINGS){toast("Đã đủ "+MAX_STRINGS+" dây. Xóa bớt để vẽ thêm.");return null;}
+  const s={a:{x:a.x/W,y:a.y/H},b:{x:b.x/W,y:b.y/H},note:note||FREE[strings.length%FREE.length],amp:0,ph:0,hits:{}};
+  strings.push(s); return s;
+}
+function safeRect(){
+  const t=$("top").getBoundingClientRect(), b=$("bottom").getBoundingClientRect(), hb=$("hint").getBoundingClientRect();
+  const top=Math.max(t.bottom||0,hb.bottom||0)+34, bot=(b.top||H)-22;
+  return {top:Math.min(top,H*.4),bot:Math.max(bot,H*.6)};
+}
+function layoutHarp(notes){
+  const r=safeRect(), n=notes.length, x0=W*.12, x1=W*.88, span=r.bot-r.top;
+  strings=[];
+  notes.forEach((note,i)=>{
+    const x=x0+(x1-x0)*i/(n-1);
+    addString({x,y:r.top+span*.02*i},{x,y:r.bot-span*.07*i},note);
+  });
+}
+function pluck(s,vel,at){
+  s.amp=Math.min(1,.45+vel); playNote(s.note,.3+vel);
+  const c=COL[s.note[0]];
+  for(let i=0;i<8;i++) particles.push({x:at.x,y:at.y,vx:(Math.random()-.5)*3,vy:-Math.random()*3-1,life:1,c});
+  if(lesson&&!lesson.done&&s.note===lesson.song.notes[lesson.pos]){
+    lesson.pos++;
+    if(lesson.pos>=lesson.song.notes.length){
+      lesson.done=true;
+      for(let i=0;i<140;i++) particles.push({x:Math.random()*W,y:H*.25+Math.random()*H*.2,vx:(Math.random()-.5)*6,vy:-Math.random()*6,life:1.6,c:Object.values(COL)[i%7]});
+    }
+    updateHint();
+  }
+}
+function crossing(p0,p1,a,b){
+  const d1x=p1.x-p0.x,d1y=p1.y-p0.y,d2x=b.x-a.x,d2y=b.y-a.y,den=d1x*d2y-d1y*d2x;
+  if(Math.abs(den)<1e-9) return null;
+  const t=((a.x-p0.x)*d2y-(a.y-p0.y)*d2x)/den, u=((a.x-p0.x)*d1y-(a.y-p0.y)*d1x)/den;
+  if(t<0||t>1||u<.02||u>.98) return null;
+  return {x:p0.x+t*d1x,y:p0.y+t*d1y};
+}
+function sweep(id,p0,p1,dt,now){
+  const d=dist(p0,p1), diag=Math.hypot(W,H);
+  if(d<1.5||d>diag*.35) return;
+  const vel=Math.min(.7,(d/Math.max(dt,8))/diag*900);
+  for(const s of strings){
+    const hit=crossing(p0,p1,px(s.a),px(s.b));
+    if(hit&&now-(s.hits[id]||0)>110){s.hits[id]=now;pluck(s,vel,hit);}
+  }
+}
+
+/* ============ Nhận diện bàn tay ============ */
+const TIPS=[4,8,12,16,20];
+function mapLm(l){
+  const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2;
+  return {x:ox+(mirror?1-l.x:l.x)*vw*s,y:oy+l.y*vh*s};
+}
+function processHands(res,now){
+  const seen={}, count={};
+  (res.landmarks||[]).forEach((lms,i)=>{
+    const label=(res.handedness&&res.handedness[i]&&res.handedness[i][0]&&res.handedness[i][0].categoryName)||"H";
+    count[label]=(count[label]||0)+1;
+    const key=label+count[label]; seen[key]=true;
+    let h=hands[key];
+    const raw=lms.map(mapLm);
+    if(!h||now-h.t>400) h=hands[key]={pts:raw,prev:null,pinch:false,palmT:0,palmAt:null,armed:true,t:now};
+    else { h.prev=TIPS.map(j=>h.pts[j]); h.pts=raw.map((p,j)=>({x:h.pts[j].x+(p.x-h.pts[j].x)*.65,y:h.pts[j].y+(p.y-h.pts[j].y)*.65})); }
+    const dt=now-h.t; h.t=now;
+    const P=h.pts, size=dist(P[0],P[9])||1, pd=dist(P[4],P[8])/size;
+    const mid={x:(P[4].x+P[8].x)/2,y:(P[4].y+P[8].y)/2};
+    /* chụm ngón để vẽ dây */
+    if(!lesson){
+      if(!h.pinch&&pd<.28){h.pinch=true;h.start=mid;h.pinchT=now;}
+      else if(h.pinch&&pd>.45){
+        h.pinch=false;
+        if(now-h.pinchT>150&&dist(h.start,h.end||mid)>Math.min(W,H)*.14){addString(h.start,h.end||mid);updateHint();}
+        h.end=null;
+      }
+      if(h.pinch) h.end=mid;
+    } else h.pinch=false;
+    /* lướt ngón tay để gảy */
+    if(h.prev&&!h.pinch) TIPS.forEach((j,k)=>sweep(key+j,h.prev[k],P[j],dt,now));
+    /* xòe tay giữ yên để xóa hết */
+    const ext=[[8,6],[12,10],[16,14],[20,18]].every(([t,q])=>dist(P[t],P[0])>dist(P[q],P[0])*1.12);
+    const open=ext&&!h.pinch&&pd>.6&&dist(P[8],P[20])/size>.75;
+    if(open&&!lesson&&strings.length&&h.armed){
+      if(!h.palmAt||dist(h.palmAt,P[9])>Math.hypot(W,H)*.035){h.palmAt=P[9];h.palmT=now;}
+      else if(now-h.palmT>2000){clearAll();h.armed=false;h.palmAt=null;}
+    } else { h.palmAt=null; if(!open) h.armed=true; }
+  });
+  for(const k in hands) if(!seen[k]&&now-hands[k].t>400) delete hands[k];
+}
+
+/* ============ Chơi bằng chuột / chạm ============ */
+function pt(e){const r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+cv.addEventListener("pointerdown",e=>{
+  if(!mode) return; initAudio();
+  const p=pt(e); pointers[e.pointerId]={p,t:performance.now(),start:p,draw:mode==="touch"&&tool==="draw"&&!lesson};
+  try{cv.setPointerCapture(e.pointerId);}catch(_){}
+});
+cv.addEventListener("pointermove",e=>{
+  const q=pointers[e.pointerId]; if(!q) return;
+  const p=pt(e), now=performance.now();
+  if(!q.draw) sweep("m"+e.pointerId,q.p,p,now-q.t,now);
+  q.p=p; q.t=now;
+});
+function pointerEnd(e){
+  const q=pointers[e.pointerId]; if(!q) return;
+  if(q.draw&&dist(q.start,q.p)>Math.min(W,H)*.14){addString(q.start,q.p);updateHint();}
+  delete pointers[e.pointerId];
+}
+cv.addEventListener("pointerup",pointerEnd); cv.addEventListener("pointercancel",pointerEnd);
+
+/* ============ Vẽ lên màn hình ============ */
+function drawString(s,now,target){
+  const a=px(s.a), b=px(s.b), c=COL[s.note[0]], len=dist(a,b)||1;
+  const nx=-(b.y-a.y)/len, ny=(b.x-a.x)/len;
+  s.ph+=.9; const off=s.amp*Math.min(16,len*.05)*Math.sin(s.ph);
+  const pulse=target?(.5+.5*Math.sin(now/160)):0;
+  ctx.lineCap="round";
+  const path=()=>{ctx.beginPath();for(let i=0;i<=20;i++){const t=i/20,o=off*Math.sin(Math.PI*t);const x=a.x+(b.x-a.x)*t+nx*o,y=a.y+(b.y-a.y)*t+ny*o;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}};
+  ctx.globalAlpha=.22+.35*s.amp+.4*pulse; ctx.strokeStyle=c; ctx.lineWidth=16+s.amp*10+pulse*16; path(); ctx.stroke();
+  ctx.globalAlpha=1; ctx.strokeStyle=target?"#fff":c; ctx.lineWidth=target?7:5; path(); ctx.stroke();
+  ctx.strokeStyle="rgba(255,255,255,.75)"; ctx.lineWidth=1.5; path(); ctx.stroke();
+  /* nhãn nốt ở đầu dây */
+  const r=target?26+pulse*5:20;
+  ctx.fillStyle=c; ctx.beginPath(); ctx.arc(a.x,a.y,r,0,7); ctx.fill();
+  if(target){ctx.strokeStyle="#fff";ctx.lineWidth=4;ctx.stroke();}
+  ctx.beginPath(); ctx.arc(b.x,b.y,7,0,7); ctx.fill();
+  ctx.fillStyle="#10131c"; ctx.font="800 "+(target?19:15)+"px 'Baloo 2','Be Vietnam Pro',sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(noteLabel(s.note),a.x,a.y+1);
+  if(target){ /* vòng tròn nhún ở giữa dây: gảy ở đây */
+    const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+    ctx.strokeStyle="#fff"; ctx.lineWidth=4; ctx.globalAlpha=.9-pulse*.5;
+    ctx.beginPath(); ctx.arc(mx,my,22+pulse*16,0,7); ctx.stroke(); ctx.globalAlpha=1;
+  }
+  s.amp*=.965; if(s.amp<.01) s.amp=0;
+}
+function drawPreview(a,b){
+  ctx.setLineDash([10,10]); ctx.strokeStyle="#fff"; ctx.lineWidth=4; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(a.x,a.y,9,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(b.x,b.y,9,0,7); ctx.fill();
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  resize();
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  /* nền: hình camera soi gương */
+  if(mode==="cam"&&video.videoWidth){
+    const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s;
+    ctx.save();
+    if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
+    ctx.drawImage(video,(W-dw)/2,(H-dh)/2,dw,dh);
+    ctx.restore();
+    ctx.fillStyle="rgba(10,14,26,.42)"; ctx.fillRect(0,0,W,H);
+    if(landmarker&&video.currentTime!==lastVideoTime&&!document.hidden){
+      lastVideoTime=video.currentTime;
+      try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
+    }
+  }
+  const targetNote=lesson&&!lesson.done?lesson.song.notes[lesson.pos]:null;
+  for(const s of strings) if(s.note!==targetNote) drawString(s,now,false);
+  for(const s of strings) if(s.note===targetNote) drawString(s,now,true);
+  /* dây đang kéo dở */
+  for(const k in hands){const h=hands[k]; if(h.pinch&&h.end) drawPreview(h.start,h.end);}
+  for(const k in pointers){const q=pointers[k]; if(q.draw) drawPreview(q.start,q.p);}
+  /* bàn tay */
+  for(const k in hands){
+    const h=hands[k],P=h.pts;
+    ctx.strokeStyle="rgba(255,255,255,.35)"; ctx.lineWidth=3; ctx.lineCap="round";
+    [[0,1,2,3,4],[0,5,6,7,8],[9,10,11,12],[13,14,15,16],[0,17,18,19,20],[5,9,13,17]].forEach(ch=>{ctx.beginPath();ch.forEach((j,i)=>i?ctx.lineTo(P[j].x,P[j].y):ctx.moveTo(P[j].x,P[j].y));ctx.stroke();});
+    TIPS.forEach(j=>{ctx.fillStyle=h.pinch&&(j===4||j===8)?"#ffb547":"#fff";ctx.globalAlpha=.9;ctx.beginPath();ctx.arc(P[j].x,P[j].y,j===8?11:8,0,7);ctx.fill();});
+    ctx.globalAlpha=1;
+    if(h.palmAt&&now-h.palmT>400){
+      const f=Math.min(1,(now-h.palmT)/2000);
+      ctx.strokeStyle="rgba(255,255,255,.3)"; ctx.lineWidth=9; ctx.beginPath(); ctx.arc(P[9].x,P[9].y,46,0,7); ctx.stroke();
+      ctx.strokeStyle="#ff6b6b"; ctx.beginPath(); ctx.arc(P[9].x,P[9].y,46,-Math.PI/2,-Math.PI/2+f*Math.PI*2); ctx.stroke();
+      ctx.fillStyle="#fff"; ctx.font="600 16px 'Be Vietnam Pro',sans-serif"; ctx.textAlign="center"; ctx.fillText("Giữ yên để xóa hết",P[9].x,P[9].y+74);
+    }
+  }
+  /* tia sáng khi gảy */
+  particles=particles.filter(p=>p.life>0);
+  if(particles.length>400) particles.splice(0,particles.length-400);
+  for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.life-=.025;ctx.globalAlpha=Math.max(0,Math.min(1,p.life));ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,4,0,7);ctx.fill();}
+  ctx.globalAlpha=1;
+}
+
+/* ============ Giao diện ============ */
+let toastTimer=0;
+function toast(text,btn,fn){
+  $("toast-text").textContent=text; const b=$("toast-btn");
+  if(btn){b.textContent=btn;b.hidden=false;b.onclick=()=>{fn();$("toast").hidden=true;};} else b.hidden=true;
+  $("toast").hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>$("toast").hidden=true,btn?7000:3500);
+}
+function updateHint(){
+  const el=$("hint"); el.textContent="";
+  const add=(tag,txt)=>{const n=document.createElement(tag);n.textContent=txt;el.appendChild(n);return n;};
+  if(lesson){
+    if(lesson.done){add("b","Giỏi quá! ");add("span","Hết bài "+lesson.song.name+" rồi.");}
+    else{
+      const n=lesson.song.notes[lesson.pos];
+      add("span",lesson.song.name+" · nốt "+(lesson.pos+1)+"/"+lesson.song.notes.length+" · Gảy dây");
+      const c=add("span",noteLabel(n)); c.className="chip"; c.style.background=COL[n[0]];
+    }
+  } else if(!strings.length){
+    add("span",mode==="touch"?"Kéo một đường trên màn hình để vẽ dây, hoặc bấm Đàn có sẵn.":"Chụm ngón cái với ngón trỏ, kéo rồi buông để vẽ dây. Hoặc bấm Đàn có sẵn.");
+  } else if(mode==="touch"&&tool==="draw") add("span","Đang vẽ dây. Bấm nút ở trên để chuyển sang gảy đàn.");
+  else add("span","Lướt ngón tay qua dây để gảy.");
+  $("free-btns").hidden=!!lesson; $("lesson-btns").hidden=!lesson;
+  $("b-tool").hidden=mode!=="touch"||!!lesson;
+  $("b-tool").textContent=tool==="draw"?"Đang: Vẽ dây":"Đang: Gảy đàn";
+}
+function clearAll(){
+  if(!strings.length) return;
+  lastCleared=strings; strings=[]; updateHint();
+  toast("Đã xóa hết dây.","Lấy lại dây",()=>{if(lastCleared){strings=lastCleared;lastCleared=null;updateHint();}});
+}
+function startLesson(i){
+  if(!lesson) savedStrings=strings;
+  lesson={song:SONGS[i],idx:i,pos:0,done:false};
+  $("songs").hidden=true; updateHint(); layoutHarp(LESSON);
+}
+function exitLesson(){lesson=null;strings=savedStrings||[];savedStrings=null;updateHint();}
+function setInstr(name){
+  instr=name; initAudio();
+  for(const k of ["tranh","guitar","hac"]) $("i-"+k).setAttribute("aria-pressed",k===name);
+  ["C4","E4","G4"].forEach((n,i)=>setTimeout(()=>playNote(n,.5),i*110));
+}
+$("i-tranh").onclick=()=>setInstr("tranh");
+$("i-guitar").onclick=()=>setInstr("guitar");
+$("i-hac").onclick=()=>setInstr("hac");
+$("b-preset").onclick=()=>{initAudio();layoutHarp(PRESET);if(mode==="touch")tool="play";updateHint();};
+$("b-undo").onclick=()=>{strings.pop();updateHint();};
+$("b-clear").onclick=clearAll;
+$("b-lesson").onclick=()=>{initAudio();$("songs").hidden=false;};
+$("b-other").onclick=()=>{$("songs").hidden=false;};
+$("b-songs-close").onclick=()=>{$("songs").hidden=true;};
+$("b-again").onclick=()=>{if(lesson){lesson.pos=0;lesson.done=false;updateHint();}};
+$("b-exit").onclick=exitLesson;
+$("b-tool").onclick=()=>{tool=tool==="draw"?"play":"draw";updateHint();};
+document.querySelectorAll("[data-song]").forEach(b=>b.onclick=()=>startLesson(+b.dataset.song));
+
+function enter(m){
+  mode=m; $("start").hidden=true; $("top").hidden=false; $("bottom").hidden=false; $("hint").hidden=false; updateHint();
+}
+function showErr(msg){const e=$("err");e.textContent=msg;e.hidden=false;$("b-cam").disabled=false;$("b-cam").textContent="Thử bật camera lại";}
+
+async function openCamera(deviceId){
+  if(video.srcObject) video.srcObject.getTracks().forEach(t=>t.stop());
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:deviceId?{deviceId:{exact:deviceId}}:{facingMode:"user",width:{ideal:960},height:{ideal:540}}});
+  video.srcObject=stream; await video.play();
+  const st=stream.getVideoTracks()[0].getSettings(); mirror=st.facingMode!=="environment";
+  return st.deviceId;
+}
+$("b-cam").onclick=async()=>{
+  initAudio();
+  const btn=$("b-cam"); btn.disabled=true; $("err").hidden=true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    showErr("Trang này chưa được phép dùng camera. Hãy mở bằng địa chỉ https hoặc localhost, hoặc chơi bằng chuột/chạm."); return;
+  }
+  try{
+    btn.textContent="Đang mở camera…";
+    const cur=await openCamera();
+    try{camDevices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput");camIdx=Math.max(0,camDevices.findIndex(d=>d.deviceId===cur));$("b-flip").hidden=camDevices.length<2;}catch(_){}
+  }catch(e){
+    showErr(e&&e.name==="NotAllowedError"?"Camera đang bị chặn. Nếu đang xem file trong một ứng dụng khác thì hãy mở trang bằng Safari hoặc Chrome. Nếu đã ở trình duyệt thì cho phép trang dùng Camera rồi thử lại.":"Không mở được camera. Kiểm tra xem có ứng dụng khác đang dùng camera không rồi thử lại."); return;
+  }
+  try{
+    btn.textContent="Đang tải bộ nhận diện bàn tay…";
+    const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+    const {FilesetResolver,HandLandmarker}=await import(base+"/vision_bundle.mjs");
+    const files=await FilesetResolver.forVisionTasks(base+"/wasm");
+    const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2});
+    try{landmarker=await HandLandmarker.createFromOptions(files,opt("GPU"));}
+    catch(_){landmarker=await HandLandmarker.createFromOptions(files,opt("CPU"));}
+  }catch(e){
+    console.error(e); showErr("Không tải được bộ nhận diện bàn tay. Máy cần có mạng Internet. Kiểm tra mạng rồi thử lại."); return;
+  }
+  enter("cam");
+};
+$("b-flip").onclick=async()=>{
+  if(camDevices.length<2) return;
+  camIdx=(camIdx+1)%camDevices.length;
+  try{await openCamera(camDevices[camIdx].deviceId);}catch(e){toast("Không đổi được camera.");}
+};
+$("b-touch").onclick=()=>{initAudio();enter("touch");};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
