@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Người Nhện Bắt Muỗi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Bố cục: màn hình camera phủ kín, mạng nhện mờ ở 4 góc, HUD đỏ-xanh kiểu Người Nhện */
+:root{
+  color-scheme:dark;
+  --bg:#0a0e1d; --bg2:#1a1030; --ink:#f6f3ff; --mute:#b0aed0;
+  --accent:#e23c4e; --accent-ink:#2a0208; --blue:#2f6bff; --gold:#ffd45e;
+  --panel:rgba(12,14,30,.74); --line:rgba(255,255,255,.15);
+  --display:"Baloo 2","Be Vietnam Pro",system-ui,sans-serif;
+  --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;background:radial-gradient(120% 95% at 50% 6%,var(--bg2),var(--bg))}
+#cam{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(10px)}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:11px 20px;min-height:54px;min-width:124px;
+  font-family:var(--display);font-weight:600;font-size:18px;backdrop-filter:blur(10px)}
+.btn:active{transform:scale(.97)}
+.btn.main{background:var(--accent);color:#fff;border-color:transparent}
+.btn.small{min-width:0;min-height:46px;font-size:16px;padding:9px 15px;border-radius:999px}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 14px;pointer-events:none}
+#hud>*{pointer-events:auto}
+#score-box{padding:8px 16px;text-align:right}
+.lab{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+#score{font-family:var(--display);font-weight:800;font-size:29px;line-height:1.05;color:var(--gold)}
+#time-box{padding:8px 14px;min-width:132px}
+#time-num{font-family:var(--display);font-weight:800;font-size:25px;line-height:1}
+#time-bar{height:7px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:5px}
+#time-fill{height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,var(--blue),var(--accent))}
+
+#combo{position:fixed;left:50%;top:84px;transform:translateX(-50%);pointer-events:none;
+  font-family:var(--display);font-weight:800;font-size:clamp(24px,5vw,38px);color:var(--gold);
+  text-shadow:0 3px 18px rgba(0,0,0,.7)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#fff;color:#141028;border-radius:18px;
+  padding:11px 20px;font-weight:600;max-width:92vw;text-align:center}
+
+.cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;
+  background:rgba(7,8,20,.87);backdrop-filter:blur(8px);overflow:auto;touch-action:pan-y}
+.card{background:linear-gradient(165deg,#241440,#0f0c22);border:1px solid var(--line);border-radius:28px;
+  padding:28px 26px;max-width:580px;width:100%;display:flex;flex-direction:column;gap:15px}
+.card h1{font-family:var(--display);font-weight:800;font-size:40px;line-height:1.05;margin:0;color:var(--accent)}
+.card h2{font-family:var(--display);font-weight:800;font-size:31px;margin:0;text-align:center}
+.card p{margin:0;color:var(--mute)}
+.steps{display:flex;flex-direction:column;gap:11px;margin:4px 0;padding:0;list-style:none}
+.steps li{display:flex;gap:13px;align-items:center;color:var(--ink)}
+.steps .n{flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:22px;
+  background:rgba(255,255,255,.1);border:1px solid var(--line)}
+.card .btn{width:100%}
+#err{color:#ffb4a8;font-weight:600}
+.big{font-family:var(--display);font-weight:800;font-size:58px;text-align:center;margin:0;color:var(--gold)}
+.stat{display:flex;justify-content:center;gap:28px;color:var(--mute);font-size:16px}
+.stat b{display:block;font-family:var(--display);font-size:24px;color:var(--ink)}
+</style>
+<meta name="claude:search" content="Người Nhện Bắt Muỗi là trò chơi dùng camera: người chơi đưa tay về phía màn hình để phóng tơ nhện bắn đàn muỗi bay quanh, trúng muỗi được điểm, chơi trong 60 giây, dành cho trẻ em và cả nhà.">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<video id="cam" playsinline muted></video>
+
+<div id="hud" hidden>
+  <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start">
+    <a class="btn small glass" href="./" style="padding:9px 14px">⌂</a>
+    <div class="glass" id="time-box"><span class="lab">Thời gian</span><div id="time-num">60</div><div id="time-bar"><div id="time-fill"></div></div></div>
+  </div>
+  <div class="glass" id="score-box"><span class="lab">Điểm</span><div id="score">0</div></div>
+</div>
+<div id="combo" hidden></div>
+<div id="toast" hidden></div>
+
+<div class="cover" id="start">
+  <div class="card">
+    <h1>🕷️ Người Nhện Bắt Muỗi</h1>
+    <p>Đàn muỗi bay vo ve quanh màn hình. Phóng tơ nhện bắn trúng là ăn điểm!</p>
+    <ul class="steps">
+      <li><span class="n">🖐️</span><span><b>Đẩy bàn tay về phía màn hình</b> — tơ nhện phóng ra ngay.</span></li>
+      <li><span class="n">🤟</span><span>Hoặc làm <b>ký hiệu Người Nhện</b>: gập ngón giữa và ngón đeo nhẫn xuống.</span></li>
+      <li><span class="n">👆</span><span>Ngón trỏ chỉ về đâu, tơ bay về đó. Bắn trúng liên tiếp được thưởng điểm.</span></li>
+      <li><span class="n">⏱️</span><span>Mỗi lượt 60 giây. Muỗi vàng được <b>50 điểm</b>.</span></li>
+    </ul>
+    <button class="btn main" id="b-cam">Bật camera và chơi</button>
+    <button class="btn" id="b-touch">Chơi bằng chuột hoặc chạm màn hình</button>
+    <p id="err" hidden></p>
+    <p>Hình từ camera chỉ xử lý ngay trên máy này, không gửi đi đâu. <a href="./" style="color:var(--mute)">⟵ Về sân chơi</a></p>
+  </div>
+</div>
+
+<div class="cover" id="over" hidden>
+  <div class="card">
+    <h2>Hết giờ!</h2>
+    <p class="big" id="final">0</p>
+    <div class="stat">
+      <div>Muỗi diệt được<b id="f-kill">0</b></div>
+      <div>Chuỗi dài nhất<b id="f-combo">0</b></div>
+      <div>Tơ bắn ra<b id="f-shot">0</b></div>
+    </div>
+    <p id="best" style="text-align:center"></p>
+    <button class="btn main" id="b-again">Chơi lại</button>
+    <a class="btn" href="./">Về sân chơi</a>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$("stage"),ctx=cv.getContext("2d"),video=$("cam");
+if(!ctx.roundRect)ctx.roundRect=function(x,y,w,h,r){this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();};
+
+/* Ảnh muỗi tùy chọn: thả muoi.png vào kho là game tự dùng */
+const muoiImg=new Image();let muoiOk=false;
+muoiImg.onload=()=>{muoiOk=true;};muoiImg.src="muoi.png";
+
+/* ============ Âm thanh ============ */
+const SILENT="data:audio/wav;base64,UklGRogAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YWQAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+let actx=null,master=null,unlockEl=null,buzz=null,buzzGain=null;
+function initAudio(){
+  if(!unlockEl){try{unlockEl=new Audio(SILENT);unlockEl.setAttribute("playsinline","");}catch(e){}}
+  if(unlockEl)unlockEl.play().catch(()=>{});
+  if(actx){if(actx.state==="suspended")actx.resume();return;}
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  actx=new AC();master=actx.createGain();master.gain.value=.5;master.connect(actx.destination);
+  /* tiếng muỗi vo ve nền */
+  buzz=actx.createOscillator();buzz.type="sawtooth";buzz.frequency.value=320;
+  buzzGain=actx.createGain();buzzGain.gain.value=0;
+  const lp=actx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=900;
+  buzz.connect(lp);lp.connect(buzzGain);buzzGain.connect(master);buzz.start();
+}
+document.addEventListener("pointerdown",initAudio);
+function blip(f0,f1,dur,type,vol){
+  if(!actx)return;if(actx.state==="suspended")actx.resume();
+  const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
+  o.type=type||"sine";o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);
+  g.gain.setValueAtTime(vol||.5,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur);
+}
+function noise(dur,vol){
+  if(!actx)return;
+  const n=Math.floor(actx.sampleRate*dur),buf=actx.createBuffer(1,n,actx.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+  const s=actx.createBufferSource();s.buffer=buf;
+  const g=actx.createGain();g.gain.value=vol||.4;
+  s.connect(g);g.connect(master);s.start();
+}
+const sndWeb=()=>{blip(1200,260,.16,"sawtooth",.28);noise(.12,.22);};
+const sndHit=()=>{blip(900,120,.16,"square",.4);noise(.1,.3);};
+const sndGold=()=>{blip(784,1568,.18,"triangle",.45);setTimeout(()=>blip(1046,2093,.22,"triangle",.4),110);};
+
+/* ============ Trạng thái ============ */
+let W=0,H=0,dpr=1;
+let mode=null,playing=false,score=0,kills=0,shots=0,combo=0,bestCombo=0;
+const ROUND=60;
+let timeLeft=ROUND,lastT=0,endT=0;
+let bugs=[],webs=[],splats=[],particles=[],webWall=[];
+let landmarker=null,mirror=true,lastVideoTime=-1;
+const hands={};
+let comboT=0;
+
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=cv.clientWidth,h=cv.clientHeight;
+  if(w!==W||h!==H||cv.width!==Math.round(w*dpr)){W=w;H=h;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+/* ============ Muỗi ============ */
+function spawnBug(gold){
+  const edge=Math.floor(Math.random()*4);
+  let x,y;
+  if(edge===0){x=Math.random()*W;y=-40;}
+  else if(edge===1){x=W+40;y=Math.random()*H;}
+  else if(edge===2){x=Math.random()*W;y=H+40;}
+  else {x=-40;y=Math.random()*H;}
+  const sp=(Math.min(W,H)*.0016)*(0.8+Math.random()*0.7);
+  bugs.push({x,y,gold:!!gold,r:Math.min(W,H)*(gold?.052:.042),
+    tx:W*(.15+Math.random()*.7),ty:H*(.15+Math.random()*.6),
+    sp,wob:Math.random()*7,ang:0,life:0});
+}
+function bugTick(b,dt,now){
+  b.life+=dt;
+  if(dist(b,{x:b.tx,y:b.ty})<Math.min(W,H)*.08||b.life>2600){
+    b.tx=W*(.1+Math.random()*.8);b.ty=H*(.12+Math.random()*.66);b.life=0;
+  }
+  const dx=b.tx-b.x,dy=b.ty-b.y,d=Math.hypot(dx,dy)||1;
+  /* bay zigzag như muỗi thật */
+  const jx=Math.cos(now/110+b.wob)*.7,jy=Math.sin(now/90+b.wob*2)*.7;
+  b.x+=(dx/d*b.sp+jx*.5)*dt;
+  b.y+=(dy/d*b.sp+jy*.5)*dt;
+  b.ang=Math.atan2(dy,dx);
+}
+
+/* ============ Bắn tơ ============ */
+function shoot(from,dir){
+  if(!playing)return;
+  shots++;
+  const L=Math.hypot(dir.x,dir.y)||1;
+  let ux=dir.x/L,uy=dir.y/L;
+  /* ngắm hỗ trợ: con muỗi gần hướng tay nhất sẽ bị hút tơ vào */
+  let target=null,bestSc=-1;
+  for(const b of bugs){
+    const vx=b.x-from.x,vy=b.y-from.y,vd=Math.hypot(vx,vy)||1;
+    const cosA=(vx*ux+vy*uy)/vd;
+    if(cosA<.5)continue;
+    const sc=cosA*1.6-vd/Math.max(W,H);
+    if(sc>bestSc){bestSc=sc;target=b;}
+  }
+  let end;
+  if(target){end={x:target.x,y:target.y};}
+  else{const far=Math.max(W,H)*1.1;end={x:from.x+ux*far,y:from.y+uy*far};}
+  webs.push({a:{x:from.x,y:from.y},b:end,t:0});
+  sndWeb();
+  if(target)hitBug(target);
+}
+function hitBug(b){
+  b.dead=true;kills++;combo++;
+  if(combo>bestCombo)bestCombo=combo;
+  const bonus=Math.min(5,Math.floor(combo/3));
+  score+=(b.gold?50:10)+bonus*5;
+  $("score").textContent=score;
+  splats.push({x:b.x,y:b.y,t:0,gold:b.gold});
+  for(let i=0;i<14;i++)particles.push({x:b.x,y:b.y,vx:(Math.random()-.5)*7,vy:(Math.random()-.5)*7,life:1,c:b.gold?"#ffd45e":"#cfd6ff"});
+  if(b.gold)sndGold();else sndHit();
+  if(combo>=3){$("combo").textContent="Chuỗi "+combo+"! +"+bonus*5;$("combo").hidden=false;comboT=performance.now();}
+}
+
+/* ============ Nhận diện bàn tay ============ */
+const TIPS=[4,8,12,16,20];
+function mapLm(l){
+  const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2;
+  return {x:ox+(mirror?1-l.x:l.x)*vw*s,y:oy+l.y*vh*s};
+}
+function processHands(res,now){
+  const seen={},count={};
+  (res.landmarks||[]).forEach((lms,i)=>{
+    const label=(res.handedness&&res.handedness[i]&&res.handedness[i][0]&&res.handedness[i][0].categoryName)||"H";
+    count[label]=(count[label]||0)+1;
+    const key=label+count[label];seen[key]=true;
+    let h=hands[key];
+    const raw=lms.map(mapLm);
+    if(!h||now-h.t>400)h=hands[key]={pts:raw,sizes:[],lastShot:0,sign:false,t:now};
+    else h.pts=raw.map((p,j)=>({x:h.pts[j].x+(p.x-h.pts[j].x)*.6,y:h.pts[j].y+(p.y-h.pts[j].y)*.6}));
+    h.t=now;
+    const P=h.pts,size=dist(P[0],P[9])||1;
+    const palm={x:(P[0].x+P[9].x)/2,y:(P[0].y+P[9].y)/2};
+    h.palm=palm;h.size=size;
+    let dir={x:P[8].x-palm.x,y:P[8].y-palm.y};
+    if(Math.hypot(dir.x,dir.y)<size*.4)dir={x:P[9].x-P[0].x,y:P[9].y-P[0].y};
+    h.dir=dir;
+    /* 1) đẩy tay về phía màn hình: bàn tay to lên nhanh */
+    h.sizes.push({t:now,s:size});
+    while(h.sizes.length&&now-h.sizes[0].t>280)h.sizes.shift();
+    const old=h.sizes[0];
+    const thrust=old&&now-old.t>90&&size>old.s*1.13;
+    /* 2) ký hiệu Người Nhện: gập ngón giữa + ngón đeo nhẫn */
+    const fold=dist(P[12],P[0])<dist(P[10],P[0])*1.08&&dist(P[16],P[0])<dist(P[14],P[0])*1.08;
+    const ext=dist(P[8],P[0])>dist(P[6],P[0])*1.12&&dist(P[20],P[0])>dist(P[18],P[0])*1.02;
+    const sign=fold&&ext;
+    if((thrust||(sign&&!h.sign))&&now-h.lastShot>300){
+      h.lastShot=now;h.sizes.length=0;
+      shoot(palm,dir);
+    }
+    h.sign=sign;
+  });
+  for(const k in hands)if(!seen[k]&&now-hands[k].t>400)delete hands[k];
+}
+
+/* ============ Chuột / chạm ============ */
+cv.addEventListener("pointerdown",e=>{
+  if(!mode||!playing)return;initAudio();
+  const r=cv.getBoundingClientRect(),p={x:e.clientX-r.left,y:e.clientY-r.top};
+  const from={x:W/2,y:H-30};
+  shoot(from,{x:p.x-from.x,y:p.y-from.y});
+});
+
+/* ============ Vẽ ============ */
+function drawBug(b,now){
+  const s=b.r;
+  ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.sin(now/300+b.wob)*.25);
+  if(muoiOk){ctx.drawImage(muoiImg,-s,-s,s*2,s*2);ctx.restore();return;}
+  /* cánh đập nhanh */
+  const fl=Math.abs(Math.sin(now/28+b.wob));
+  ctx.fillStyle="rgba(230,240,255,"+(.3+fl*.45)+")";
+  ctx.beginPath();ctx.ellipse(-s*.1,-s*.55,s*.62,s*.26,-.5-fl*.5,0,7);ctx.fill();
+  ctx.beginPath();ctx.ellipse(s*.35,-s*.5,s*.62,s*.26,.5+fl*.5,0,7);ctx.fill();
+  /* thân */
+  ctx.fillStyle=b.gold?"#ffd45e":"#4b4660";
+  ctx.beginPath();ctx.ellipse(s*.12,0,s*.62,s*.3,.25,0,7);ctx.fill();
+  ctx.fillStyle=b.gold?"#ffe9a8":"#6b6485";
+  ctx.beginPath();ctx.arc(-s*.45,-s*.12,s*.3,0,7);ctx.fill();
+  /* vòi */
+  ctx.strokeStyle=b.gold?"#c79a24":"#2f2b40";ctx.lineWidth=Math.max(1.6,s*.08);ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(-s*.68,-s*.08);ctx.lineTo(-s*1.15,s*.05);ctx.stroke();
+  /* chân */
+  ctx.lineWidth=Math.max(1.2,s*.06);
+  for(let i=-1;i<=1;i++){
+    ctx.beginPath();ctx.moveTo(s*.05+i*s*.3,s*.18);ctx.lineTo(s*.05+i*s*.42,s*.72);ctx.stroke();
+  }
+  /* mắt */
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(-s*.52,-s*.2,s*.12,0,7);ctx.fill();
+  ctx.fillStyle="#1a1726";ctx.beginPath();ctx.arc(-s*.54,-s*.2,s*.06,0,7);ctx.fill();
+  ctx.restore();
+}
+function drawWeb(w){
+  const t=w.t;
+  const a=w.a,b={x:a.x+(w.b.x-a.x)*Math.min(1,t*4),y:a.y+(w.b.y-a.y)*Math.min(1,t*4)};
+  ctx.globalAlpha=Math.max(0,1-t);
+  ctx.strokeStyle="#ffffff";ctx.lineWidth=3.5;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  /* tơ xoắn hai bên */
+  ctx.lineWidth=1.6;ctx.strokeStyle="rgba(255,255,255,.65)";
+  const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;
+  for(const s of[-1,1]){
+    ctx.beginPath();
+    for(let i=0;i<=10;i++){
+      const u=i/10,off=Math.sin(u*7+s*1.6)*7;
+      const x=a.x+dx*u+nx*off*s,y=a.y+dy*u+ny*off*s;
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+    }
+    ctx.stroke();
+  }
+  /* cục tơ đầu mũi */
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(b.x,b.y,7,0,7);ctx.fill();
+  ctx.globalAlpha=1;
+}
+function drawSplat(s){
+  const r=18+s.t*70;
+  ctx.globalAlpha=Math.max(0,1-s.t*1.3);
+  ctx.strokeStyle=s.gold?"#ffd45e":"#ffffff";ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(s.x,s.y,r,0,7);ctx.stroke();
+  /* mạng nhện nhỏ còn lại */
+  ctx.lineWidth=1.6;ctx.strokeStyle=s.gold?"rgba(255,212,94,.8)":"rgba(255,255,255,.75)";
+  for(let i=0;i<8;i++){
+    const a=i/8*6.283;
+    ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x+Math.cos(a)*r*.8,s.y+Math.sin(a)*r*.8);ctx.stroke();
+  }
+  for(let k=1;k<=2;k++){
+    ctx.beginPath();
+    for(let i=0;i<=8;i++){const a=i/8*6.283;const rr=r*.8*k/3;
+      const x=s.x+Math.cos(a)*rr,y=s.y+Math.sin(a)*rr;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+    ctx.closePath();ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
+function drawHand(h,now){
+  const P=h.pts;
+  ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=3;ctx.lineCap="round";
+  [[0,1,2,3,4],[0,5,6,7,8],[9,10,11,12],[13,14,15,16],[0,17,18,19,20],[5,9,13,17]].forEach(ch=>{
+    ctx.beginPath();ch.forEach((j,i)=>i?ctx.lineTo(P[j].x,P[j].y):ctx.moveTo(P[j].x,P[j].y));ctx.stroke();});
+  /* vòng ngắm ở lòng bàn tay */
+  const pu=.5+.5*Math.sin(now/220);
+  ctx.strokeStyle=h.sign?"#e23c4e":"rgba(47,107,255,.85)";ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(h.palm.x,h.palm.y,h.size*.5+pu*5,0,7);ctx.stroke();
+  /* tia ngắm theo ngón trỏ */
+  const L=Math.hypot(h.dir.x,h.dir.y)||1;
+  ctx.setLineDash([9,11]);ctx.strokeStyle="rgba(255,255,255,.4)";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(h.palm.x,h.palm.y);
+  ctx.lineTo(h.palm.x+h.dir.x/L*Math.max(W,H)*.5,h.palm.y+h.dir.y/L*Math.max(W,H)*.5);
+  ctx.stroke();ctx.setLineDash([]);
+}
+function drawCorners(){
+  /* mạng nhện mờ trang trí 4 góc */
+  ctx.strokeStyle="rgba(255,255,255,.1)";ctx.lineWidth=1.5;
+  const R=Math.min(W,H)*.3;
+  for(const [cx,cy,a0] of [[0,0,0],[W,0,Math.PI/2],[0,H,-Math.PI/2],[W,H,Math.PI]]){
+    for(let i=0;i<=5;i++){
+      const a=a0+i/5*(Math.PI/2);
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);ctx.stroke();
+    }
+    for(let k=1;k<=4;k++){
+      ctx.beginPath();
+      for(let i=0;i<=5;i++){const a=a0+i/5*(Math.PI/2),rr=R*k/4;
+        const x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+      ctx.stroke();
+    }
+  }
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  resize();
+  const dt=lastT?Math.min(50,now-lastT):16;lastT=now;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  if(mode==="cam"&&video.videoWidth){
+    const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s;
+    ctx.save();
+    if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
+    ctx.drawImage(video,(W-dw)/2,(H-dh)/2,dw,dh);
+    ctx.restore();
+    ctx.fillStyle="rgba(8,10,24,.46)";ctx.fillRect(0,0,W,H);
+    if(landmarker&&video.currentTime!==lastVideoTime&&!document.hidden){
+      lastVideoTime=video.currentTime;
+      try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
+    }
+  }
+  if(mode)drawCorners();
+  if(playing){
+    timeLeft=Math.max(0,(endT-now)/1000);
+    $("time-num").textContent=Math.ceil(timeLeft);
+    $("time-fill").style.width=(timeLeft/ROUND*100)+"%";
+    if(timeLeft<=0)gameOver();
+    /* đàn muỗi đông dần */
+    const want=Math.min(9,3+Math.floor((ROUND-timeLeft)/9));
+    if(bugs.length<want&&Math.random()<.04)spawnBug(Math.random()<.12);
+    for(const b of bugs)bugTick(b,dt,now);
+    bugs=bugs.filter(b=>!b.dead);
+    /* tiếng vo ve to dần theo số muỗi */
+    if(buzzGain){
+      const tgt=Math.min(.05,bugs.length*.006);
+      buzzGain.gain.value+=(tgt-buzzGain.gain.value)*.05;
+      if(buzz)buzz.frequency.value=300+bugs.length*14;
+    }
+  } else if(buzzGain) buzzGain.gain.value*=.9;
+  for(const b of bugs)drawBug(b,now);
+  webs=webs.filter(w=>{w.t+=dt/420;return w.t<1;});
+  for(const w of webs)drawWeb(w);
+  splats=splats.filter(s=>{s.t+=dt/900;return s.t<1;});
+  for(const s of splats)drawSplat(s);
+  for(const k in hands)drawHand(hands[k],now);
+  particles=particles.filter(p=>p.life>0);
+  for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.16;p.life-=.03;
+    ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,3.5,0,7);ctx.fill();}
+  ctx.globalAlpha=1;
+  if(comboT&&now-comboT>1200){$("combo").hidden=true;comboT=0;}
+}
+
+/* ============ Giao diện ============ */
+let toastTimer=0;
+function toast(t){
+  $("toast").textContent=t;$("toast").hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2600);
+}
+function gameOver(){
+  playing=false;$("over").hidden=false;
+  $("final").textContent=score;
+  $("f-kill").textContent=kills;$("f-combo").textContent=bestCombo;$("f-shot").textContent=shots;
+  let best=0;try{best=+localStorage.getItem("nhen_best")||0;if(score>best){best=score;localStorage.setItem("nhen_best",best);}}catch(e){}
+  $("best").textContent=best?("Kỷ lục trên máy này: "+best+" điểm"):"";
+}
+function resetGame(){
+  bugs=[];webs=[];splats=[];particles=[];
+  score=0;kills=0;shots=0;combo=0;bestCombo=0;
+  endT=performance.now()+ROUND*1000;timeLeft=ROUND;
+  $("score").textContent="0";$("time-num").textContent=ROUND;$("time-fill").style.width="100%";
+  $("over").hidden=true;$("combo").hidden=true;playing=true;
+  for(let i=0;i<3;i++)spawnBug(false);
+}
+function enter(m){
+  mode=m;$("start").hidden=true;$("hud").hidden=false;resetGame();
+  toast(m==="touch"?"Chạm vào con muỗi để bắn tơ.":"Đẩy bàn tay về phía màn hình để phóng tơ!");
+}
+function showErr(msg){const e=$("err");e.textContent=msg;e.hidden=false;$("b-cam").disabled=false;$("b-cam").textContent="Thử bật camera lại";}
+$("b-again").onclick=()=>{initAudio();resetGame();};
+$("b-touch").onclick=()=>{initAudio();enter("touch");};
+$("b-cam").onclick=async()=>{
+  initAudio();
+  const btn=$("b-cam");btn.disabled=true;$("err").hidden=true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    showErr("Trang này chưa được phép dùng camera. Hãy mở bằng Safari hoặc Chrome.");return;
+  }
+  try{
+    btn.textContent="Đang mở camera…";
+    const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"user",width:{ideal:960},height:{ideal:540}}});
+    video.srcObject=stream;await video.play();
+    mirror=stream.getVideoTracks()[0].getSettings().facingMode!=="environment";
+  }catch(e){
+    showErr(e&&e.name==="NotAllowedError"?"Camera đang bị chặn. Nếu đang xem trong ứng dụng khác thì mở trang bằng Safari hoặc Chrome, rồi cho phép Camera.":"Không mở được camera. Kiểm tra xem có ứng dụng khác đang dùng camera không rồi thử lại.");return;
+  }
+  try{
+    btn.textContent="Đang tải bộ nhận diện bàn tay…";
+    const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+    const {FilesetResolver,HandLandmarker}=await import(base+"/vision_bundle.mjs");
+    const files=await FilesetResolver.forVisionTasks(base+"/wasm");
+    const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2});
+    try{landmarker=await HandLandmarker.createFromOptions(files,opt("GPU"));}
+    catch(_){landmarker=await HandLandmarker.createFromOptions(files,opt("CPU"));}
+  }catch(e){
+    console.error(e);showErr("Không tải được bộ nhận diện bàn tay. Máy cần có mạng Internet. Kiểm tra mạng rồi thử lại.");return;
+  }
+  enter("cam");
+};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
