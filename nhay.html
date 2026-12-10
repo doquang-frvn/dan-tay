@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Nhảy Theo Video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Bố cục: video mẫu một bên, camera soi gương một bên; khung giữa hiện độ khớp và lời khen */
+:root{
+  color-scheme:dark;
+  --bg:#0c0a1c; --bg2:#22123d; --ink:#fbf6ff; --mute:#b9aed6;
+  --accent:#ff4fa3; --accent-ink:#2d0418; --mint:#3be3b0; --gold:#ffd45e;
+  --panel:rgba(14,10,30,.76); --line:rgba(255,255,255,.15);
+  --display:"Baloo 2","Be Vietnam Pro",system-ui,sans-serif;
+  --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible,label:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;background:radial-gradient(130% 100% at 50% 0%,var(--bg2),var(--bg))}
+.hidvid{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(10px)}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:11px 18px;min-height:52px;
+  font-family:var(--display);font-weight:600;font-size:18px;backdrop-filter:blur(10px);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:active{transform:scale(.97)}
+.btn.main{background:var(--accent);color:#fff;border-color:transparent}
+.btn.small{min-height:44px;font-size:15px;padding:8px 13px;border-radius:999px}
+.btn:disabled{opacity:.45;cursor:default}
+a.btn{text-decoration:none}
+
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:10px 12px;pointer-events:none}
+#hud>*{pointer-events:auto}
+#hud .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+#score-box{padding:7px 15px;text-align:right}
+.lab{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+#score{font-family:var(--display);font-weight:800;font-size:28px;line-height:1.05;color:var(--gold)}
+#combo{font-family:var(--display);font-weight:800;font-size:16px;color:var(--mint)}
+
+#meter{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(440px,80vw);padding:9px 14px;pointer-events:none}
+#meter .bar{height:12px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:5px}
+#meter .fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#ff6b6b,var(--gold),var(--mint));transition:width .15s}
+#meter .top{display:flex;justify-content:space-between;align-items:baseline}
+#meter b{font-family:var(--display);font-size:20px}
+
+#rate{position:fixed;pointer-events:none;font-family:var(--display);font-weight:800;font-size:clamp(34px,7vw,64px);
+  text-shadow:0 4px 22px rgba(0,0,0,.7);transform:translate(-50%,-50%)}
+#count{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font-family:var(--display);font-weight:800;
+  font-size:min(38vw,260px);color:#fff;text-shadow:0 6px 40px rgba(255,79,163,.8)}
+#hint{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:#fff;color:#1b1030;border-radius:16px;
+  padding:9px 16px;font-weight:600;max-width:92vw;text-align:center;pointer-events:none}
+
+.cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;
+  background:rgba(8,6,20,.88);backdrop-filter:blur(8px);overflow:auto;touch-action:pan-y}
+.card{background:linear-gradient(165deg,#2c1550,#120c26);border:1px solid var(--line);border-radius:28px;
+  padding:24px 22px;max-width:600px;width:100%;display:flex;flex-direction:column;gap:13px;margin:auto}
+.card h1{font-family:var(--display);font-weight:800;font-size:38px;line-height:1.05;margin:0;color:var(--accent)}
+.card h2{font-family:var(--display);font-weight:800;font-size:30px;margin:0;text-align:center}
+.card h3{font-family:var(--display);font-weight:800;font-size:19px;margin:6px 0 0}
+.card p{margin:0;color:var(--mute)}
+.card .btn{width:100%}
+.pick{border:2px dashed rgba(255,79,163,.6);border-radius:20px;padding:16px;text-align:center;cursor:pointer;
+  font-family:var(--display);font-weight:600;font-size:19px;color:#fff;background:rgba(255,79,163,.1)}
+.pick input{position:absolute;width:1px;height:1px;opacity:0}
+#chosen{color:var(--mint);font-weight:600;text-align:center;margin:0}
+#lib{display:flex;flex-direction:column;gap:7px;margin:0;padding:0;list-style:none}
+#lib li{display:flex;gap:7px}
+#lib .play{flex:1;justify-content:flex-start;text-align:left;min-height:46px;font-size:16px;overflow:hidden}
+#lib .play span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lib .del{min-width:46px;min-height:46px;padding:0}
+#lib li.on .play{border-color:var(--accent);background:rgba(255,79,163,.18)}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opts .btn{flex:1;min-width:120px;width:auto}
+.seg{display:flex;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:999px;padding:3px;flex:1;min-width:200px}
+.seg button{flex:1;border-radius:999px;padding:8px 10px;font-family:var(--display);font-weight:600;font-size:15px;color:var(--mute);background:transparent;min-height:40px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.howto{font-size:14.5px;color:var(--mute);background:rgba(255,255,255,.05);border-radius:14px;padding:10px 13px}
+.howto b{color:var(--ink)}
+#err{color:#ffb4a8;font-weight:600}
+.big{font-family:var(--display);font-weight:800;font-size:56px;text-align:center;margin:0;color:var(--gold)}
+.stars{font-size:40px;text-align:center;letter-spacing:6px;color:var(--gold)}
+.stat{display:flex;justify-content:center;gap:22px;color:var(--mute);font-size:15px;flex-wrap:wrap}
+.stat b{display:block;font-family:var(--display);font-size:23px;color:var(--ink);text-align:center}
+</style>
+<meta name="claude:search" content="Nhảy Theo Video là trò chơi nhảy dùng camera: người chơi chọn một video nhảy trên máy, máy đọc dáng người trong video và dáng người chơi qua camera rồi chấm điểm độ khớp từng động tác như Just Dance, có chế độ trẻ con, tập chậm và thư viện video đã lưu.">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<video id="cam" class="hidvid" playsinline muted></video>
+<video id="ref" class="hidvid" playsinline preload="auto"></video>
+
+<div id="hud" hidden>
+  <div class="row">
+    <a class="btn small glass" href="./">⌂</a>
+    <button class="btn small glass" id="b-pause">⏸ Dừng</button>
+    <button class="btn small glass" id="b-speed">🐢 1x</button>
+    <button class="btn small glass" id="b-flip">🪞 Lật video</button>
+    <button class="btn small glass" id="b-menu">📂 Đổi bài</button>
+  </div>
+  <div class="glass" id="score-box"><span class="lab">Điểm</span><div id="score">0</div><div id="combo"></div></div>
+</div>
+<div id="meter" class="glass" hidden>
+  <div class="top"><span class="lab">Độ khớp động tác</span><b id="match">–</b></div>
+  <div class="bar"><div class="fill" id="mfill"></div></div>
+</div>
+<div id="rate" hidden></div>
+<div id="count" hidden></div>
+<div id="hint" hidden></div>
+
+<div class="cover" id="start">
+  <div class="card">
+    <h1>💃 Nhảy Theo Video</h1>
+    <p>Chọn một video nhảy trong máy. Máy tự đọc từng động tác trong video, bé nhảy theo, máy chấm điểm xem có khớp không.</p>
+
+    <label class="pick" id="pick-lab">📂 Chọn video nhảy trong máy
+      <input type="file" id="file" accept="video/*">
+    </label>
+    <p id="chosen" hidden></p>
+
+    <h3 id="lib-h" hidden>Video đã lưu trên máy này</h3>
+    <ul id="lib"></ul>
+
+    <h3>Ai nhảy?</h3>
+    <div class="opts">
+      <div class="seg" role="group" aria-label="Độ khó">
+        <button id="m-kid" aria-pressed="true">👶 Trẻ con (dễ)</button>
+        <button id="m-adult" aria-pressed="false">🧑 Người lớn</button>
+      </div>
+    </div>
+    <h3>Tốc độ video</h3>
+    <div class="opts">
+      <div class="seg" role="group" aria-label="Tốc độ">
+        <button data-rate=".5" aria-pressed="false">Chậm 0.5x</button>
+        <button data-rate=".75" aria-pressed="false">Vừa 0.75x</button>
+        <button data-rate="1" aria-pressed="true">Thật 1x</button>
+      </div>
+    </div>
+
+    <button class="btn main" id="b-go" disabled>Bật camera và nhảy</button>
+    <p id="err" hidden></p>
+
+    <div class="howto">
+      <b>Lấy video TikTok:</b> mở video trên điện thoại → bấm <b>Chia sẻ</b> → <b>Lưu video</b>. Video vào thư viện ảnh, rồi bấm nút chọn video ở trên.
+      Dùng MacBook thì gửi video từ điện thoại qua AirDrop / Zalo sang máy trước.<br>
+      Nên chọn video <b>thấy rõ cả người</b>, ít người nhảy cùng lúc. Video chỉ nằm trên máy này, không gửi đi đâu.
+    </div>
+    <p style="text-align:center"><a href="./" style="color:var(--mute)">⟵ Về sân chơi</a></p>
+  </div>
+</div>
+
+<div class="cover" id="over" hidden>
+  <div class="card">
+    <h2 id="over-title">Hết bài rồi!</h2>
+    <div class="stars" id="stars">★★★☆☆</div>
+    <p class="big" id="final">0</p>
+    <div class="stat">
+      <div>Tuyệt vời<b id="f-p">0</b></div>
+      <div>Tốt<b id="f-g">0</b></div>
+      <div>Được<b id="f-o">0</b></div>
+      <div>Trượt<b id="f-m">0</b></div>
+      <div>Chuỗi dài nhất<b id="f-c">0</b></div>
+    </div>
+    <p id="best" style="text-align:center"></p>
+    <button class="btn main" id="b-again">Nhảy lại bài này</button>
+    <button class="btn" id="b-other">📂 Chọn bài khác</button>
+    <a class="btn" href="./">Về sân chơi</a>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$("stage"),ctx=cv.getContext("2d"),cam=$("cam"),ref=$("ref");
+let W=0,H=0,dpr=1;
+
+/* ============ Cài đặt ============ */
+let kidMode=true,rate=1,flipRef=false;
+try{kidMode=localStorage.getItem("nhay_kid")!=="0";}catch(e){}
+function setKid(k){kidMode=k;$("m-kid").setAttribute("aria-pressed",k);$("m-adult").setAttribute("aria-pressed",!k);
+  try{localStorage.setItem("nhay_kid",k?"1":"0");}catch(e){}}
+$("m-kid").onclick=()=>setKid(true);$("m-adult").onclick=()=>setKid(false);setKid(kidMode);
+document.querySelectorAll("[data-rate]").forEach(b=>b.onclick=()=>{
+  rate=+b.dataset.rate;document.querySelectorAll("[data-rate]").forEach(x=>x.setAttribute("aria-pressed",x===b));});
+
+/* ============ Thư viện video lưu trên máy (IndexedDB) ============ */
+const LIB={db:null,
+  open(){return new Promise(res=>{try{const r=indexedDB.open("nhay_video",1);
+    r.onupgradeneeded=()=>r.result.createObjectStore("v",{keyPath:"id"});
+    r.onsuccess=()=>{this.db=r.result;res(true);};r.onerror=()=>res(false);}catch(e){res(false);}});},
+  tx(mode){return this.db.transaction("v",mode).objectStore("v");},
+  all(){return new Promise(res=>{if(!this.db)return res([]);try{const q=this.tx("readonly").getAll();
+    q.onsuccess=()=>res(q.result.sort((a,b)=>b.added-a.added));q.onerror=()=>res([]);}catch(e){res([]);}});},
+  put(rec){return new Promise(res=>{if(!this.db)return res(false);try{const q=this.tx("readwrite").put(rec);
+    q.onsuccess=()=>res(true);q.onerror=()=>res(false);}catch(e){res(false);}});},
+  del(id){return new Promise(res=>{if(!this.db)return res(false);try{const q=this.tx("readwrite").delete(id);
+    q.onsuccess=()=>res(true);q.onerror=()=>res(false);}catch(e){res(false);}});}
+};
+let cur=null;   /* {id,name,blob} */
+async function renderLib(){
+  const list=await LIB.all(),ul=$("lib");ul.textContent="";
+  $("lib-h").hidden=!list.length;
+  for(const v of list){
+    const li=document.createElement("li");if(cur&&cur.id===v.id)li.className="on";
+    const p=document.createElement("button");p.className="btn play";
+    const sp=document.createElement("span");sp.textContent="▶ "+v.name;p.appendChild(sp);
+    p.onclick=()=>useVideo(v);
+    const d=document.createElement("button");d.className="btn del";d.textContent="✕";d.setAttribute("aria-label","Xoá "+v.name);
+    d.onclick=async()=>{await LIB.del(v.id);if(cur&&cur.id===v.id){cur=null;$("b-go").disabled=true;$("chosen").hidden=true;}renderLib();};
+    li.append(p,d);ul.appendChild(li);
+  }
+}
+function useVideo(v){
+  cur=v;
+  if(ref.src)URL.revokeObjectURL(ref.src);
+  ref.src=URL.createObjectURL(v.blob);ref.load();
+  ref.onloadedmetadata=()=>{
+    const s=Math.round(ref.duration||0);
+    $("chosen").textContent="Đã chọn: "+v.name+(s?" ("+Math.floor(s/60)+":"+String(s%60).padStart(2,"0")+")":"");
+  };
+  $("chosen").textContent="Đã chọn: "+v.name;$("chosen").hidden=false;
+  $("b-go").disabled=false;renderLib();
+}
+$("file").onchange=async e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const name=(f.name||"Video").replace(/\.[a-z0-9]+$/i,"").slice(0,60)||"Video";
+  const rec={id:"v"+Date.now(),name,blob:f,added:Date.now()};
+  /* giữ tối đa 8 video, bỏ video cũ nhất */
+  const list=await LIB.all();for(const old of list.slice(7))await LIB.del(old.id);
+  const ok=await LIB.put(rec);
+  useVideo(ok?rec:rec);e.target.value="";
+};
+LIB.open().then(renderLib);
+
+/* ============ Nhận diện dáng người ============ */
+let camPose=null,refPose=null,camLm=null,refLm=null,camRaw=null,mirror=true;
+let lastCamT=-1,lastRefT=-1,detCost=0,parity=0;
+const refBuf=[];   /* [{vt, pose}] dáng mẫu theo thời gian video */
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=cv.clientWidth,h=cv.clientHeight;
+  if(w!==W||h!==H||cv.width!==Math.round(w*dpr)){W=w;H=h;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+}
+/* chia màn: ngang thì video trái - camera phải; dọc thì video trên - camera dưới */
+let RR={x:0,y:0,w:0,h:0},CR={x:0,y:0,w:0,h:0};
+function layout(){
+  if(W>=H){RR={x:0,y:0,w:W*.42,h:H};CR={x:W*.42,y:0,w:W*.58,h:H};}
+  else{RR={x:0,y:0,w:W,h:H*.44};CR={x:0,y:H*.44,w:W,h:H*.56};}
+}
+function refFit(){const vw=ref.videoWidth||9,vh=ref.videoHeight||16,s=Math.min(RR.w/vw,RR.h/vh);
+  return {s,ox:RR.x+(RR.w-vw*s)/2,oy:RR.y+(RR.h-vh*s)/2,vw,vh};}
+function camFit(){const vw=cam.videoWidth||16,vh=cam.videoHeight||9,s=Math.max(CR.w/vw,CR.h/vh);
+  return {s,ox:CR.x+(CR.w-vw*s)/2,oy:CR.y+(CR.h-vh*s)/2,vw,vh};}
+function mapRef(l,f){return {x:f.ox+(flipRef?1-l.x:l.x)*f.vw*f.s,y:f.oy+l.y*f.vh*f.s,v:l.visibility===undefined?1:l.visibility};}
+function mapCam(l,f){return {x:f.ox+(mirror?1-l.x:l.x)*f.vw*f.s,y:f.oy+l.y*f.vh*f.s,v:l.visibility===undefined?1:l.visibility};}
+function torso(p){const sx=(p[11].x+p[12].x)/2,sy=(p[11].y+p[12].y)/2,hx=(p[23].x+p[24].x)/2,hy=(p[23].y+p[24].y)/2;
+  return Math.hypot(sx-hx,sy-hy);}
+/* nhiều người trong khung thì lấy người to nhất (gần nhất / người nhảy chính) */
+function biggest(list){let b=null,bs=-1;for(const p of list){const t=torso(p);if(t>bs){bs=t;b=p;}}return b;}
+
+/* ============ So dáng ============ */
+/* 8 đoạn tay chân, xếp theo bên MÀN HÌNH (trái/phải nhìn thấy), nên bé soi gương video là tự khớp */
+function limbs(p){
+  const aLeft=p[11].x<p[12].x;
+  const A=[[11,13],[13,15],[23,25],[25,27]],B=[[12,14],[14,16],[24,26],[26,28]];
+  const L=aLeft?A:B,R=aLeft?B:A;
+  return [L[0],L[1],R[0],R[1],L[2],L[3],R[2],R[3]];
+}
+const WT=[1.25,1.05,1.25,1.05,.55,.45,.55,.45];   /* tay quan trọng hơn chân (vũ đạo TikTok chủ yếu tay) */
+function similarity(k,r){
+  const ka=limbs(k),ra=limbs(r);let s=0,w=0,arms=0;
+  for(let i=0;i<8;i++){
+    const [a,b]=ka[i],[c,d]=ra[i];
+    if(k[a].v<.45||k[b].v<.45||r[c].v<.45||r[d].v<.45)continue;
+    const ak=Math.atan2(k[b].y-k[a].y,k[b].x-k[a].x),ar=Math.atan2(r[d].y-r[c].y,r[d].x-r[c].x);
+    s+=(1+Math.cos(ak-ar))/2*WT[i];w+=WT[i];if(i<4)arms++;
+  }
+  if(arms<2)return null;     /* chưa thấy đủ tay thì chưa chấm */
+  return s/w;
+}
+function toScore(sim){
+  const lo=kidMode?.5:.62,hi=kidMode?.88:.95;
+  return Math.max(0,Math.min(100,(sim-lo)/(hi-lo)*100));
+}
+
+/* ============ Chấm điểm ============ */
+let playing=false,paused=false,score=0,combo=0,bestCombo=0,nRate=0,cnt={p:0,g:0,o:0,m:0},lastRateT=0,liveSim=0,hintT=0;
+const RATES=[{min:80,t:"Tuyệt vời!",c:"#3be3b0",k:"p",pts:100},{min:58,t:"Tốt!",c:"#ffd45e",k:"g",pts:70},
+             {min:32,t:"Được",c:"#ff9f6b",k:"o",pts:35},{min:-1,t:"Trượt",c:"#ff6b8a",k:"m",pts:0}];
+function evaluate(now){
+  if(!camLm||!refBuf.length)return null;
+  const vt=ref.currentTime,win=.85*Math.max(.5,ref.playbackRate);
+  let best=null;
+  for(const e of refBuf){if(e.vt<vt-win||e.vt>vt+.05)continue;
+    const s=similarity(camLm,e.pose);if(s!==null&&(best===null||s>best))best=s;}
+  return best;
+}
+function showRate(r){
+  const el=$("rate");el.textContent=r.t;el.style.color=r.c;
+  el.style.left=(CR.x+CR.w/2)+"px";el.style.top=(CR.y+CR.h*.28)+"px";el.hidden=false;
+  el.animate?el.animate([{transform:"translate(-50%,-50%) scale(.6)",opacity:0},{transform:"translate(-50%,-50%) scale(1.08)",opacity:1},{transform:"translate(-50%,-50%) scale(1)",opacity:1}],{duration:260}):0;
+  clearTimeout(showRate.t);showRate.t=setTimeout(()=>el.hidden=true,520);
+}
+function hint(t){$("hint").textContent=t;$("hint").hidden=false;hintT=performance.now();}
+function tickScore(now){
+  if(!playing||paused||ref.paused)return;
+  const sim=evaluate(now);
+  if(sim!==null)liveSim+=(toScore(sim)-liveSim)*.35;
+  $("match").textContent=sim===null?"–":Math.round(liveSim)+"%";
+  $("mfill").style.width=(sim===null?0:liveSim)+"%";
+  if(now-lastRateT<480)return;
+  lastRateT=now;
+  if(sim===null){
+    if(!camLm)hint("Lùi ra một chút để máy thấy cả người bé nhé");
+    else if(!refBuf.length)hint("Đang tìm người nhảy trong video…");
+    return;
+  }
+  const sc=toScore(sim),r=RATES.find(x=>sc>=x.min);
+  nRate++;cnt[r.k]++;score+=r.pts;
+  if(r.k==="p"||r.k==="g"){combo++;if(combo>bestCombo)bestCombo=combo;}else combo=0;
+  if(combo>=3)score+=Math.min(30,combo*2);
+  $("score").textContent=score;$("combo").textContent=combo>=3?"Chuỗi "+combo+" 🔥":"";
+  showRate(r);
+  if(r.k!=="m")for(let i=0;i<(r.k==="p"?14:6);i++)
+    sparks.push({x:CR.x+CR.w/2+(Math.random()-.5)*CR.w*.4,y:CR.y+CR.h*.3,vx:(Math.random()-.5)*6,vy:-Math.random()*5-1,life:1,c:r.c});
+}
+let sparks=[];
+
+/* ============ Vẽ ============ */
+const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+function drawSkel(p,col,w,alpha){
+  ctx.globalAlpha=alpha;ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap="round";
+  for(const [a,b] of BONES)if(p[a].v>.4&&p[b].v>.4){ctx.beginPath();ctx.moveTo(p[a].x,p[a].y);ctx.lineTo(p[b].x,p[b].y);ctx.stroke();}
+  if(p[0].v>.4){ctx.fillStyle=col;ctx.beginPath();ctx.arc(p[0].x,p[0].y,w*1.6,0,7);ctx.fill();}
+  ctx.globalAlpha=1;
+}
+/* bóng mẫu: dáng trong video thu về đúng cỡ và vị trí người bé, vẽ mờ trên camera để bé nhìn theo */
+function ghost(r,k){
+  const rs={x:(r[11].x+r[12].x)/2,y:(r[11].y+r[12].y)/2},ks={x:(k[11].x+k[12].x)/2,y:(k[11].y+k[12].y)/2};
+  const sc=torso(k)/(torso(r)||1);
+  return r.map(p=>({x:ks.x+(p.x-rs.x)*sc,y:ks.y+(p.y-rs.y)*sc,v:p.v}));
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  resize();layout();
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  if(!playing&&!paused)return;
+  /* video mẫu */
+  const rf=refFit();
+  ctx.fillStyle="#08060f";ctx.fillRect(RR.x,RR.y,RR.w,RR.h);
+  if(ref.videoWidth){
+    ctx.save();
+    if(flipRef){ctx.translate(rf.ox*2+rf.vw*rf.s,0);ctx.scale(-1,1);}
+    ctx.drawImage(ref,rf.ox,rf.oy,rf.vw*rf.s,rf.vh*rf.s);ctx.restore();
+  }
+  /* camera soi gương */
+  const cf=camFit();
+  ctx.save();ctx.beginPath();ctx.rect(CR.x,CR.y,CR.w,CR.h);ctx.clip();
+  if(cam.videoWidth){
+    ctx.save();
+    if(mirror){ctx.translate(cf.ox*2+cf.vw*cf.s,0);ctx.scale(-1,1);}
+    ctx.drawImage(cam,cf.ox,cf.oy,cf.vw*cf.s,cf.vh*cf.s);ctx.restore();
+    ctx.fillStyle="rgba(12,10,28,.32)";ctx.fillRect(CR.x,CR.y,CR.w,CR.h);
+  }
+  /* nhận diện: máy yếu thì camera và video thay phiên nhau */
+  const slow=detCost>26;parity++;
+  const t0=performance.now();
+  if(camPose&&cam.videoWidth&&cam.currentTime!==lastCamT&&(!slow||parity%2===0)){
+    lastCamT=cam.currentTime;
+    try{const r=camPose.detectForVideo(cam,Math.round(now));
+      const ps=(r.landmarks||[]).map(l=>l.map(x=>mapCam(x,cf)));const b=biggest(ps);
+      if(b){camRaw=b;camLm=camLm?b.map((p,i)=>({x:camLm[i].x+(p.x-camLm[i].x)*.6,y:camLm[i].y+(p.y-camLm[i].y)*.6,v:p.v})):b;}
+      else camLm=null;
+    }catch(e){}
+  }
+  if(refPose&&ref.videoWidth&&ref.currentTime!==lastRefT&&(!slow||parity%2===1)){
+    lastRefT=ref.currentTime;
+    try{const r=refPose.detectForVideo(ref,Math.round(now)+1);
+      const ps=(r.landmarks||[]).map(l=>l.map(x=>mapRef(x,rf)));const b=biggest(ps);
+      if(b){refLm=b;refBuf.push({vt:ref.currentTime,pose:b});}
+      while(refBuf.length&&(refBuf[0].vt<ref.currentTime-2||refBuf[0].vt>ref.currentTime+.3))refBuf.shift();
+    }catch(e){}
+  }
+  detCost=detCost*.9+(performance.now()-t0)*.1;
+  /* bóng mẫu + khung xương bé */
+  if(camLm&&refLm)drawSkel(ghost(refLm,camLm),"#ff4fa3",9,.45);
+  if(camLm)drawSkel(camLm,"#3be3b0",5,.9);
+  ctx.restore();
+  if(refLm)drawSkel(refLm,"#ff4fa3",4,.75);
+  /* đường chia 2 bên */
+  ctx.fillStyle="rgba(255,79,163,.6)";
+  if(W>=H)ctx.fillRect(CR.x-2,0,4,H);else ctx.fillRect(0,CR.y-2,W,4);
+  tickScore(now);
+  sparks=sparks.filter(p=>p.life>0);
+  for(const p of sparks){p.x+=p.vx;p.y+=p.vy;p.vy+=.15;p.life-=.03;ctx.globalAlpha=Math.max(0,p.life);
+    ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,4,0,7);ctx.fill();}
+  ctx.globalAlpha=1;
+  if(hintT&&now-hintT>2200){$("hint").hidden=true;hintT=0;}
+}
+
+/* ============ Điều khiển ván nhảy ============ */
+function resetScore(){score=0;combo=0;bestCombo=0;nRate=0;cnt={p:0,g:0,o:0,m:0};liveSim=0;refBuf.length=0;sparks=[];
+  $("score").textContent="0";$("combo").textContent="";}
+function countdown(){
+  return new Promise(res=>{let n=3;const el=$("count");el.hidden=false;el.textContent=n;
+    const iv=setInterval(()=>{n--;if(n>0)el.textContent=n;else if(n===0)el.textContent="Nhảy!";else{clearInterval(iv);el.hidden=true;res();}},800);});
+}
+async function startRound(){
+  $("over").hidden=true;$("start").hidden=true;$("hud").hidden=false;$("meter").hidden=false;
+  resetScore();ref.pause();ref.currentTime=0;ref.playbackRate=rate;updSpeed();
+  playing=true;paused=false;$("b-pause").textContent="⏸ Dừng";
+  await countdown();
+  ref.playbackRate=rate;
+  try{await ref.play();}catch(e){hint("Bấm ▶ Tiếp để chạy video");paused=true;$("b-pause").textContent="▶ Tiếp";}
+}
+function finish(){
+  playing=false;$("meter").hidden=true;
+  const pct=nRate?score/(nRate*100):0;
+  const stars=pct>=.85?5:pct>=.7?4:pct>=.52?3:pct>=.35?2:1;
+  $("stars").textContent="★".repeat(stars)+"☆".repeat(5-stars);
+  $("over-title").textContent=stars>=4?"Nhảy đỉnh quá!":stars>=3?"Giỏi lắm!":"Cố lên, nhảy lại nhé!";
+  $("final").textContent=score;
+  $("f-p").textContent=cnt.p;$("f-g").textContent=cnt.g;$("f-o").textContent=cnt.o;$("f-m").textContent=cnt.m;$("f-c").textContent=bestCombo;
+  let best=0;const key="nhay_best_"+(cur?cur.name:"");
+  try{best=+localStorage.getItem(key)||0;if(score>best){best=score;localStorage.setItem(key,best);}}catch(e){}
+  $("best").textContent=best?("Kỷ lục bài này trên máy: "+best+" điểm"):"";
+  $("over").hidden=false;
+}
+ref.addEventListener("ended",()=>{if(playing)finish();});
+function updSpeed(){$("b-speed").textContent=(rate<1?"🐢 ":"🎵 ")+rate+"x";}
+$("b-speed").onclick=()=>{rate=rate>=1?.5:rate>=.75?1:.75;ref.playbackRate=rate;updSpeed();
+  document.querySelectorAll("[data-rate]").forEach(x=>x.setAttribute("aria-pressed",+x.dataset.rate===rate));};
+$("b-pause").onclick=()=>{
+  if(!playing)return;
+  if(ref.paused){ref.play().catch(()=>{});paused=false;$("b-pause").textContent="⏸ Dừng";}
+  else{ref.pause();paused=true;$("b-pause").textContent="▶ Tiếp";}
+};
+$("b-flip").onclick=()=>{flipRef=!flipRef;refBuf.length=0;$("b-flip").textContent=flipRef?"🪞 Đã lật":"🪞 Lật video";};
+function toMenu(){ref.pause();playing=false;paused=false;$("hud").hidden=true;$("meter").hidden=true;$("over").hidden=true;$("start").hidden=false;renderLib();}
+$("b-menu").onclick=toMenu;$("b-other").onclick=toMenu;
+$("b-again").onclick=()=>startRound();
+
+/* ============ Bật camera + tải bộ nhận diện ============ */
+function showErr(m){const e=$("err");e.textContent=m;e.hidden=false;$("b-go").disabled=false;$("b-go").textContent="Thử lại";}
+$("b-go").onclick=async()=>{
+  if(!cur)return;
+  const btn=$("b-go");btn.disabled=true;$("err").hidden=true;
+  /* mở khoá phát video có tiếng ngay trong lần bấm (iPhone bắt buộc) */
+  try{ref.muted=false;await ref.play();ref.pause();ref.currentTime=0;}catch(e){}
+  if(!cam.srcObject){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){showErr("Trang này chưa được phép dùng camera. Hãy mở bằng Safari hoặc Chrome.");return;}
+    try{
+      btn.textContent="Đang mở camera…";
+      const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"user",width:{ideal:960},height:{ideal:540}}});
+      cam.srcObject=st;await cam.play();
+      mirror=st.getVideoTracks()[0].getSettings().facingMode!=="environment";
+    }catch(e){showErr(e&&e.name==="NotAllowedError"?"Camera đang bị chặn. Mở trang bằng Safari hoặc Chrome rồi cho phép Camera.":"Không mở được camera. Kiểm tra ứng dụng khác có đang dùng camera không.");return;}
+  }
+  if(!camPose){
+    try{
+      btn.textContent="Đang tải bộ nhận diện dáng người…";
+      const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+      const {FilesetResolver,PoseLandmarker}=await import(base+"/vision_bundle.mjs");
+      const files=await FilesetResolver.forVisionTasks(base+"/wasm");
+      const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",delegate:d},runningMode:"VIDEO",numPoses:2});
+      const mk=async()=>{try{return await PoseLandmarker.createFromOptions(files,opt("GPU"));}catch(_){return await PoseLandmarker.createFromOptions(files,opt("CPU"));}};
+      camPose=await mk();refPose=await mk();
+    }catch(e){console.error(e);showErr("Không tải được bộ nhận diện dáng người. Máy cần có mạng Internet.");return;}
+  }
+  btn.disabled=false;btn.textContent="Bật camera và nhảy";
+  startRound();
+};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
