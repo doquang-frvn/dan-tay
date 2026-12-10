@@ -208,6 +208,8 @@ function bugTick(b,dt,now){
     b.tx=W*(.1+Math.random()*.8);b.ty=H*(.12+Math.random()*.66);b.life=0;
   }
   const dx=b.tx-b.x,dy=b.ty-b.y,d=Math.hypot(dx,dy)||1;
+  /* quay mặt theo hướng bay (có vùng đệm để không lật liên tục) */
+  if(dx/d>.3)b.flip=true;else if(dx/d<-.3)b.flip=false;
   /* bay zigzag như muỗi thật */
   const jx=Math.cos(now/110+b.wob)*.7,jy=Math.sin(now/90+b.wob*2)*.7;
   b.x+=(dx/d*b.sp+jx*.5)*dt;
@@ -309,7 +311,7 @@ function drawBug(b,now){
   ctx.rotate(dead?(b.rot||0):Math.sin(now/300+b.wob)*.25);
   if(dead&&b.dying<260&&IMG.to_bat){ctx.drawImage(IMG.to_bat,-s*1.25,-s*1.25,s*2.5,s*2.5);ctx.restore();return;}
   if(dead&&IMG.muoi_chet){ctx.drawImage(IMG.muoi_chet,-s,-s,s*2,s*2);ctx.restore();return;}
-  if(!dead&&IMG.muoi){ctx.drawImage(IMG.muoi,-s,-s,s*2,s*2);ctx.restore();return;}
+  if(!dead&&IMG.muoi){if(b.flip)ctx.scale(-1,1);ctx.drawImage(IMG.muoi,-s*1.15,-s*1.15,s*2.3,s*2.3);ctx.restore();return;}
   if(dead){
     /* hình vẽ sẵn: muỗi nằm ngửa, chân co lên */
     ctx.fillStyle=b.gold?"#c9a33f":"#3b3750";
