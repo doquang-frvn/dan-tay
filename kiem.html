@@ -127,12 +127,17 @@ function say(en,vi){
 }
 
 /* ============ Âm thanh hiệu ứng ============ */
-let actx=null,master=null;
+/* Đoạn lặng ngắn phát qua thẻ audio: mẹo mở loa iPhone kể cả khi gạt im lặng */
+const SILENT="data:audio/wav;base64,UklGRogAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YWQAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+let actx=null,master=null,unlockEl=null;
 function initAudio(){
+  if(!unlockEl){try{unlockEl=new Audio(SILENT);unlockEl.setAttribute("playsinline","");}catch(e){}}
+  if(unlockEl)unlockEl.play().catch(()=>{});
   if(actx){if(actx.state==="suspended")actx.resume();return;}
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   actx=new AC();master=actx.createGain();master.gain.value=.5;master.connect(actx.destination);
 }
+document.addEventListener("pointerdown",initAudio);
 function blip(f0,f1,dur,type,vol){
   if(!actx)return;if(actx.state==="suspended")actx.resume();
   const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
@@ -155,6 +160,11 @@ let monsters=[],webs=[],particles=[],lastSpawn=0,bannerT=0;
 let landmarker=null,mirror=true,lastVideoTime=-1;
 const hands={};
 const COLORS=["#ff6b6b","#ffd166","#5fd38d","#4cc9f0","#b28dff","#ff8fd0","#ff9f43"];
+/* Ảnh kiếm tùy chọn: đặt file sword.png (nền trong suốt, mũi kiếm hướng LÊN TRÊN,
+   chuôi ở 1/4 dưới ảnh) cạnh file này là game tự dùng; không có thì vẽ kiếm mặc định */
+const swordImg=new Image();let swordImgOk=false;
+swordImg.onload=()=>{swordImgOk=true;};
+swordImg.src="sword.png";
 
 function resize(){
   dpr=Math.min(window.devicePixelRatio||1,2);
@@ -272,13 +282,20 @@ function processHands(res,now){
       shootWeb(palm,dir);
     }
     h.open=open;h.fist=fist;
-    /* kiếm chém */
+    /* kiếm chém: làm mượt vị trí + hướng để kiếm bám tay, không giật */
     if(h.sword){
-      const s=swordLine(h);
+      const raw=swordLine(h);
+      let s=h.sw;
+      if(!s)s=h.sw={a:{x:raw.a.x,y:raw.a.y},ux:raw.ux,uy:raw.uy,size:raw.size};
+      s.a.x+=(raw.a.x-s.a.x)*.5;s.a.y+=(raw.a.y-s.a.y)*.5;
+      s.ux+=(raw.ux-s.ux)*.35;s.uy+=(raw.uy-s.uy)*.35;
+      const L0=Math.hypot(s.ux,s.uy)||1;s.ux/=L0;s.uy/=L0;
+      s.size+=(raw.size-s.size)*.3;
+      s.b={x:s.a.x+s.ux*s.size*2.6,y:s.a.y+s.uy*s.size*2.6};
       if(playing)for(const m of monsters)if(!m.dead&&!m.wrapped&&segCircle(s.a,s.b,m,m.r))killMonster(m,"sword");
       h.lastSword=s;
       h.trail=h.trail||[];h.trail.push({x:s.b.x,y:s.b.y});if(h.trail.length>9)h.trail.shift();
-    } else {h.lastSword=null;h.trail=null;}
+    } else {h.lastSword=null;h.trail=null;h.sw=null;}
   });
   for(const k in hands)if(!seen[k]&&now-hands[k].t>400)delete hands[k];
 }
@@ -355,22 +372,41 @@ function drawSword(s,now,trail){
     }
     ctx.globalAlpha=1;
   }
-  /* chuôi kiếm: cán sau nắm tay + chắn tay ngang */
-  const hx=s.a.x-s.ux*s.size*.7,hy=s.a.y-s.uy*s.size*.7;
-  ctx.strokeStyle="#7a5a2b";ctx.lineWidth=10;
-  ctx.beginPath();ctx.moveTo(s.a.x,s.a.y);ctx.lineTo(hx,hy);ctx.stroke();
-  ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(hx,hy,8,0,7);ctx.fill();
-  const gx=-s.uy,gy=s.ux,gw=s.size*.55;
-  ctx.strokeStyle="#ffd166";ctx.lineWidth=7;
-  ctx.beginPath();ctx.moveTo(s.a.x+gx*gw,s.a.y+gy*gw);ctx.lineTo(s.a.x-gx*gw,s.a.y-gy*gw);ctx.stroke();
-  /* lưỡi kiếm 3 lớp: quầng ngoài, lõi màu, tim trắng */
+  const gx=-s.uy,gy=s.ux,len=Math.hypot(s.b.x-s.a.x,s.b.y-s.a.y);
   const pu=.75+.25*Math.sin(now/90);
+  /* quầng sáng quanh kiếm */
   ctx.strokeStyle="rgba(76,201,240,"+(.3*pu)+")";ctx.lineWidth=26;
   ctx.beginPath();ctx.moveTo(s.a.x,s.a.y);ctx.lineTo(s.b.x,s.b.y);ctx.stroke();
-  ctx.strokeStyle="rgba(120,220,255,"+(.85*pu)+")";ctx.lineWidth=11;
-  ctx.beginPath();ctx.moveTo(s.a.x,s.a.y);ctx.lineTo(s.b.x,s.b.y);ctx.stroke();
-  ctx.strokeStyle="#ffffff";ctx.lineWidth=4.5;
-  ctx.beginPath();ctx.moveTo(s.a.x,s.a.y);ctx.lineTo(s.b.x,s.b.y);ctx.stroke();
+  if(swordImgOk){
+    /* dùng ảnh kiếm sword.png: chuôi ở 1/4 dưới ảnh đặt vào nắm tay */
+    const total=len/0.75, w=total*swordImg.width/swordImg.height;
+    ctx.save();ctx.translate(s.a.x,s.a.y);ctx.rotate(Math.atan2(s.uy,s.ux)+Math.PI/2);
+    ctx.drawImage(swordImg,-w/2,-len,w,total);
+    ctx.restore();
+  }else{
+    /* chuôi kiếm: cán sau nắm tay + chắn tay ngang */
+    const hx=s.a.x-s.ux*s.size*.7,hy=s.a.y-s.uy*s.size*.7;
+    ctx.strokeStyle="#7a5a2b";ctx.lineWidth=10;
+    ctx.beginPath();ctx.moveTo(s.a.x,s.a.y);ctx.lineTo(hx,hy);ctx.stroke();
+    ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(hx,hy,8,0,7);ctx.fill();
+    const gw=s.size*.55;
+    ctx.strokeStyle="#ffd166";ctx.lineWidth=7;
+    ctx.beginPath();ctx.moveTo(s.a.x+gx*gw,s.a.y+gy*gw);ctx.lineTo(s.a.x-gx*gw,s.a.y-gy*gw);ctx.stroke();
+    /* lưỡi kiếm vát khối: hai mặt sáng tối + sống kiếm trắng */
+    const w0=s.size*.17;
+    const grad=ctx.createLinearGradient(s.a.x+gx*w0,s.a.y+gy*w0,s.a.x-gx*w0,s.a.y-gy*w0);
+    grad.addColorStop(0,"#eafcff");grad.addColorStop(.5,"#9fe3ff");grad.addColorStop(1,"#3f8fc0");
+    ctx.fillStyle=grad;
+    ctx.beginPath();
+    ctx.moveTo(s.a.x+gx*w0,s.a.y+gy*w0);
+    ctx.lineTo(s.b.x+gx*w0*.1,s.b.y+gy*w0*.1);
+    ctx.lineTo(s.b.x+s.ux*s.size*.3,s.b.y+s.uy*s.size*.3);
+    ctx.lineTo(s.b.x-gx*w0*.1,s.b.y-gy*w0*.1);
+    ctx.lineTo(s.a.x-gx*w0,s.a.y-gy*w0);
+    ctx.closePath();ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,"+(.85*pu)+")";ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(s.a.x,s.a.y);ctx.lineTo(s.b.x+s.ux*s.size*.28,s.b.y+s.uy*s.size*.28);ctx.stroke();
+  }
   /* tia sét bám quanh lưỡi */
   ctx.lineWidth=2;
   for(let b=0;b<3;b++){
