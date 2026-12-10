@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Vượt Chướng Ngại</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Bố cục: con đường 3 làn chạy vào màn hình trên nền camera, chữ gom được xếp ở trên */
+:root{
+  color-scheme:dark;
+  --bg:#101421; --bg2:#1c2439; --ink:#f7f1e6; --mute:#b9c0d4;
+  --accent:#5fd38d; --accent-ink:#082415; --panel:rgba(16,20,33,.78); --line:rgba(255,255,255,.16);
+  --display:"Baloo 2","Be Vietnam Pro",system-ui,sans-serif;
+  --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;background:radial-gradient(120% 90% at 50% 10%,var(--bg2),var(--bg))}
+#cam{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 18px;min-height:52px;min-width:120px;
+  font-family:var(--display);font-weight:600;font-size:18px;backdrop-filter:blur(8px)}
+.btn:active{transform:scale(.97)}
+.btn.main{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.small{min-width:0;min-height:44px;font-size:16px;padding:8px 14px;border-radius:999px}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;pointer-events:none}
+#hud>*{pointer-events:auto}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-family:var(--display);font-weight:800;font-size:21px;backdrop-filter:blur(8px)}
+#hearts{color:#ff6b6b;letter-spacing:3px}
+
+#word{position:fixed;top:64px;left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:none}
+#word span{min-width:40px;height:48px;border-radius:12px;background:var(--panel);border:2px solid var(--line);
+  display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:27px;color:var(--mute);padding:0 6px}
+#word span.got{background:var(--accent);border-color:transparent;color:var(--accent-ink)}
+
+#banner{position:fixed;left:50%;top:24%;transform:translateX(-50%);text-align:center;pointer-events:none;
+  background:var(--panel);border:2px solid var(--accent);border-radius:22px;padding:12px 28px;backdrop-filter:blur(8px)}
+#banner .en{font-family:var(--display);font-weight:800;font-size:clamp(34px,7vw,54px);color:var(--accent)}
+#banner .vi{font-size:clamp(19px,4vw,26px)}
+
+#cue{position:fixed;left:50%;bottom:26%;transform:translateX(-50%);pointer-events:none;
+  font-family:var(--display);font-weight:800;font-size:clamp(30px,6vw,46px);color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.6)}
+
+#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#fff;color:#1a1f2e;border-radius:16px;
+  padding:10px 18px;font-weight:600;max-width:92vw;text-align:center}
+
+#touch-ui{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:0 12px 14px;justify-content:center}
+#touch-ui .btn{flex:1;max-width:170px;min-height:64px;font-size:21px}
+
+.cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,11,22,.84);backdrop-filter:blur(6px);overflow:auto;touch-action:pan-y}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:26px;padding:26px 24px;max-width:560px;width:100%;display:flex;flex-direction:column;gap:14px}
+.card h1{font-family:var(--display);font-weight:800;font-size:40px;line-height:1.05;margin:0;color:var(--accent)}
+.card h2{font-family:var(--display);font-weight:800;font-size:30px;margin:0;text-align:center}
+.card p{margin:0;color:var(--mute)}
+.steps{display:flex;flex-direction:column;gap:10px;margin:4px 0;padding:0;list-style:none}
+.steps li{display:flex;gap:12px;align-items:center;color:var(--ink)}
+.steps .n{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:21px;background:rgba(255,255,255,.12)}
+.card .btn{width:100%}
+#err{color:#ffb4a8;font-weight:600}
+.big{font-family:var(--display);font-weight:800;font-size:54px;text-align:center;margin:0}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<video id="cam" playsinline muted></video>
+
+<div id="hud" hidden>
+  <a class="btn small" href="./">⌂</a>
+  <span class="pill" id="hearts">♥♥♥</span>
+  <span class="pill" id="score">0</span>
+</div>
+<div id="word" hidden></div>
+<div id="banner" hidden><div class="en"></div><div class="vi"></div></div>
+<div id="cue" hidden></div>
+<div id="toast" hidden></div>
+
+<div id="touch-ui" hidden>
+  <button class="btn" id="t-left">⬅️ Trái</button>
+  <button class="btn main" id="t-jump">⤴️ Nhảy</button>
+  <button class="btn main" id="t-duck">⤵️ Cúi</button>
+  <button class="btn" id="t-right">Phải ➡️</button>
+</div>
+
+<div class="cover" id="start">
+  <div class="card">
+    <h1>🏃 Vượt Chướng Ngại</h1>
+    <p>Đứng trước camera, cách 2–3 mét để máy nhìn thấy cả người. Chướng ngại lao tới — hãy né cho khéo và gom chữ ghép thành từ tiếng Anh!</p>
+    <ul class="steps">
+      <li><span class="n">⤵️</span><span>Thanh ngang thấp → <b>cúi người xuống</b>.</span></li>
+      <li><span class="n">⤴️</span><span>Hàng rào → <b>nhảy lên</b>.</span></li>
+      <li><span class="n">↔️</span><span>Tường chắn → <b>bước sang làn còn trống</b> (trái, giữa, phải).</span></li>
+      <li><span class="n">🔤</span><span>Vượt được là nhận 1 chữ cái. Ghép đủ từ, máy đọc to từ tiếng Anh.</span></li>
+    </ul>
+    <button class="btn main" id="b-cam">Bật camera và chơi</button>
+    <button class="btn" id="b-touch">Chơi bằng nút bấm (không cần camera)</button>
+    <p id="err" hidden></p>
+    <p>Hình từ camera chỉ xử lý ngay trên máy này, không gửi đi đâu. <a href="./" style="color:var(--mute)">⟵ Về sân chơi</a></p>
+  </div>
+</div>
+
+<div class="cover" id="calib" hidden>
+  <div class="card" style="text-align:center">
+    <h2>Đứng vào giữa khung hình nhé</h2>
+    <p id="calib-msg">Đứng thẳng, nhìn vào camera, giữ yên một chút…</p>
+    <p class="big" id="calib-count">…</p>
+  </div>
+</div>
+
+<div class="cover" id="over" hidden>
+  <div class="card">
+    <h2>Hết lượt rồi!</h2>
+    <p class="big" id="final">0 điểm</p>
+    <p id="best" style="text-align:center"></p>
+    <button class="btn main" id="b-again">Chơi lại</button>
+    <a class="btn" href="./">Về sân chơi</a>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ Từ vựng ============ */
+const VOCAB=[
+["cat","con mèo"],["dog","con chó"],["fish","con cá"],["bird","con chim"],["duck","con vịt"],
+["pig","con lợn"],["cow","con bò"],["bee","con ong"],["frog","con ếch"],["ant","con kiến"],
+["red","màu đỏ"],["blue","màu xanh dương"],["green","màu xanh lá"],["sun","mặt trời"],
+["one","số một"],["two","số hai"],["three","số ba"],["four","số bốn"],["five","số năm"],
+["cup","cái cốc"],["bed","cái giường"],["door","cái cửa"],["ball","quả bóng"],["hat","cái mũ"],
+["run","chạy"],["jump","nhảy"],["eat","ăn"],["sit","ngồi"],["walk","đi bộ"],["sing","hát"]
+];
+function say(en,vi){
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(en);u.lang="en-US";u.rate=.8;speechSynthesis.speak(u);
+    if(vi){const v=new SpeechSynthesisUtterance(vi);v.lang="vi-VN";v.rate=1;speechSynthesis.speak(v);}
+  }catch(e){}
+}
+
+/* ============ Âm thanh ============ */
+let actx=null,master=null;
+function initAudio(){
+  if(actx){if(actx.state==="suspended")actx.resume();return;}
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  actx=new AC();master=actx.createGain();master.gain.value=.5;master.connect(actx.destination);
+}
+function blip(f0,f1,dur,type,vol){
+  if(!actx)return;if(actx.state==="suspended")actx.resume();
+  const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
+  o.type=type||"sine";o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);
+  g.gain.setValueAtTime(vol||.5,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur);
+}
+const sndOk=()=>{blip(660,990,.14,"sine",.5);};
+const sndWord=()=>{blip(523,784,.3,"sine",.5);setTimeout(()=>blip(784,1046,.3,"sine",.5),140);};
+const sndFail=()=>blip(150,60,.4,"square",.5);
+
+/* ============ Trạng thái ============ */
+const $=id=>document.getElementById(id);
+const cv=$("stage"),ctx=cv.getContext("2d"),video=$("cam");
+if(!ctx.roundRect)ctx.roundRect=function(x,y,w,h,r){this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();};
+let W=0,H=0,dpr=1;
+let mode=null,playing=false,score=0,hearts=3,level=0;
+let obstacles=[],particles=[],lastSpawn=0,bannerT=0,cueT=0;
+let word=null,got=0;
+let pose=null,mirror=true,lastVideoTime=-1,lm=null;
+let base=null,calibrating=false,calibSamples=[];
+/* điều khiển hiện tại */
+let lane=1,duck=false,jump=false;
+/* điều khiển bằng nút */
+let kLane=1,kDuck=false,kJumpT=0;
+
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=cv.clientWidth,h=cv.clientHeight;
+  if(w!==W||h!==H||cv.width!==Math.round(w*dpr)){W=w;H=h;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+}
+
+/* ============ Từ đang ghép ============ */
+function newWord(){
+  word=VOCAB[Math.floor(Math.random()*VOCAB.length)];got=0;
+  const el=$("word");el.textContent="";
+  for(const ch of word[0]){const s=document.createElement("span");s.textContent=ch.toUpperCase();el.appendChild(s);}
+  el.hidden=false;
+}
+function collectLetter(){
+  const el=$("word");
+  if(got<word[0].length){el.children[got].classList.add("got");got++;}
+  if(got>=word[0].length){
+    score+=50;$("score").textContent=score;
+    const b=$("banner");b.querySelector(".en").textContent=word[0].toUpperCase();
+    b.querySelector(".vi").textContent=word[1];b.hidden=false;bannerT=performance.now();
+    sndWord();say(word[0],word[1]);
+    setTimeout(newWord,1500);
+  }
+}
+
+/* ============ Chướng ngại ============ */
+/* kind: "duck" thanh ngang thấp, "jump" hàng rào, "gate" tường chừa 1 làn trống (free) */
+function spawn(){
+  const r=Math.random();
+  let o;
+  if(r<.34)o={kind:"duck"};
+  else if(r<.62)o={kind:"jump"};
+  else o={kind:"gate",free:Math.floor(Math.random()*3)};
+  o.z=1;o.judged=false;
+  o.letter=word&&got<word[0].length?word[0][got].toUpperCase():"★";
+  obstacles.push(o);
+}
+function roadY(z){const hor=H*.34;return hor+(H*.92-hor)*Math.pow(1-z,1.7);}
+function laneX(l,z){
+  const span=(.5+(1-z)*.45)*W*.8;
+  return W/2+(l-1)*span/3;
+}
+function judge(o){
+  let ok=false,need="";
+  if(o.kind==="duck"){ok=duck;need="CÚI XUỐNG!";}
+  else if(o.kind==="jump"){ok=jump;need="NHẢY LÊN!";}
+  else {ok=lane===o.free;need=["SANG TRÁI!","VÀO GIỮA!","SANG PHẢI!"][o.free];}
+  if(ok){
+    score+=10;$("score").textContent=score;level=Math.floor(score/100);
+    sndOk();collectLetter();
+    for(let i=0;i<12;i++)particles.push({x:laneX(lane,0),y:roadY(.06),vx:(Math.random()-.5)*6,vy:-Math.random()*6,life:1,c:"#5fd38d"});
+  }else{
+    hearts--;$("hearts").textContent="♥".repeat(hearts)+"♡".repeat(3-hearts);
+    sndFail();flash=1;
+    if(hearts<=0)gameOver();
+  }
+}
+let flash=0;
+function gameOver(){
+  playing=false;$("over").hidden=false;$("touch-ui").hidden=true;
+  $("final").textContent=score+" điểm";
+  let best=0;try{best=+localStorage.getItem("vuot_best")||0;if(score>best){best=score;localStorage.setItem("vuot_best",best);}}catch(e){}
+  $("best").textContent=best?("Kỷ lục trên máy này: "+best+" điểm"):"";
+}
+function resetGame(){
+  obstacles=[];particles=[];score=0;hearts=3;level=0;lastSpawn=performance.now()+1500;
+  $("score").textContent="0";$("hearts").textContent="♥♥♥";
+  $("over").hidden=true;newWord();playing=true;
+  if(mode==="touch")$("touch-ui").hidden=false;
+}
+
+/* ============ Nhận diện dáng người ============ */
+function mapLm(l){
+  const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2;
+  return {x:ox+(mirror?1-l.x:l.x)*vw*s,y:oy+l.y*vh*s,v:l.visibility===undefined?1:l.visibility};
+}
+function processPose(res,now){
+  if(!res.landmarks||!res.landmarks[0]){lm=null;return;}
+  const raw=res.landmarks[0].map(mapLm);
+  if(!lm)lm=raw;
+  else lm=raw.map((p,i)=>({x:lm[i].x+(p.x-lm[i].x)*.5,y:lm[i].y+(p.y-lm[i].y)*.5,v:p.v}));
+  const nose=lm[0],sh={x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2},hip={x:(lm[23].x+lm[24].x)/2,y:(lm[23].y+lm[24].y)/2};
+  if(calibrating){
+    if(nose.v>.5&&lm[23].v>.3){
+      calibSamples.push({n:nose.y,h:hip.y});
+      $("calib-count").textContent=Math.max(1,3-Math.floor(calibSamples.length/25))+"…";
+      if(calibSamples.length>=70){
+        const n=calibSamples.reduce((a,b)=>a+b.n,0)/calibSamples.length;
+        const h=calibSamples.reduce((a,b)=>a+b.h,0)/calibSamples.length;
+        base={nose:n,hip:h};calibrating=false;$("calib").hidden=true;
+        resetGame();toast("Bắt đầu! Né cho khéo nhé.");
+      }
+    } else {$("calib-msg").textContent="Chưa thấy đủ người — lùi ra xa thêm chút nữa nhé.";calibSamples=[];}
+    return;
+  }
+  if(!base)return;
+  duck=nose.y>base.nose+H*.13;
+  jump=hip.y<base.hip-H*.055;
+  lane=sh.x<W*.38?0:sh.x>W*.62?2:1;
+}
+
+/* ============ Điều khiển nút / phím ============ */
+function kJump(){kJumpT=performance.now();}
+document.addEventListener("keydown",e=>{
+  if(mode!=="touch")return;
+  if(e.key==="ArrowLeft")kLane=Math.max(0,kLane-1);
+  if(e.key==="ArrowRight")kLane=Math.min(2,kLane+1);
+  if(e.key==="ArrowUp")kJump();
+  if(e.key==="ArrowDown")kDuck=true;
+});
+document.addEventListener("keyup",e=>{if(e.key==="ArrowDown")kDuck=false;});
+$("t-left").onclick=()=>{kLane=Math.max(0,kLane-1);};
+$("t-right").onclick=()=>{kLane=Math.min(2,kLane+1);};
+$("t-jump").onclick=kJump;
+let duckHold=0;
+$("t-duck").onclick=()=>{duckHold=performance.now();};
+
+/* ============ Vẽ ============ */
+function drawObstacle(o){
+  const z=o.z,y=roadY(z),sc=1-z*.82;
+  const laneW=W*.8*(.5+(1-z)*.45)/3;
+  ctx.lineWidth=3;
+  if(o.kind==="duck"){
+    const x0=laneX(0,z)-laneW*.5,x1=laneX(2,z)+laneW*.5,h=H*.2*sc,top=y-H*.34*sc;
+    ctx.fillStyle="rgba(255,159,67,.85)";
+    ctx.beginPath();ctx.roundRect(x0,top,x1-x0,h,10*sc);ctx.fill();
+    ctx.strokeStyle="#fff";ctx.strokeRect(x0,top,x1-x0,h);
+    drawLetter(o,(x0+x1)/2,top+h/2,sc);
+    ctx.fillStyle="rgba(255,255,255,.7)";ctx.font="600 "+Math.max(11,18*sc)+"px 'Be Vietnam Pro',sans-serif";
+    ctx.textAlign="center";ctx.fillText("⤵ cúi",(x0+x1)/2,top+h+16*sc);
+  }else if(o.kind==="jump"){
+    const x0=laneX(0,z)-laneW*.5,x1=laneX(2,z)+laneW*.5,h=H*.11*sc;
+    ctx.fillStyle="rgba(76,201,240,.85)";
+    ctx.beginPath();ctx.roundRect(x0,y-h,x1-x0,h,8*sc);ctx.fill();
+    ctx.strokeStyle="#fff";ctx.strokeRect(x0,y-h,x1-x0,h);
+    for(let i=1;i<6;i++){const x=x0+(x1-x0)*i/6;ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x,y);ctx.stroke();}
+    drawLetter(o,(x0+x1)/2,y-h-20*sc,sc);
+    ctx.fillStyle="rgba(255,255,255,.7)";ctx.font="600 "+Math.max(11,18*sc)+"px 'Be Vietnam Pro',sans-serif";
+    ctx.textAlign="center";ctx.fillText("⤴ nhảy",(x0+x1)/2,y+18*sc);
+  }else{
+    for(let l=0;l<3;l++){
+      if(l===o.free)continue;
+      const x=laneX(l,z),wd=laneW*.86,h=H*.42*sc;
+      ctx.fillStyle="rgba(255,107,107,.85)";
+      ctx.beginPath();ctx.roundRect(x-wd/2,y-h,wd,h,10*sc);ctx.fill();
+      ctx.strokeStyle="#fff";ctx.strokeRect(x-wd/2,y-h,wd,h);
+      ctx.strokeStyle="rgba(255,255,255,.5)";
+      ctx.beginPath();ctx.moveTo(x-wd/2,y-h);ctx.lineTo(x+wd/2,y);ctx.moveTo(x+wd/2,y-h);ctx.lineTo(x-wd/2,y);ctx.stroke();
+    }
+    const x=laneX(o.free,z);
+    drawLetter(o,x,y-H*.2*sc,sc);
+    ctx.fillStyle="rgba(255,255,255,.8)";ctx.font="700 "+Math.max(12,20*sc)+"px 'Be Vietnam Pro',sans-serif";
+    ctx.textAlign="center";ctx.fillText("lối trống",x,y+18*sc);
+  }
+}
+function drawLetter(o,x,y,sc){
+  const r=Math.max(13,26*sc);
+  ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+  ctx.strokeStyle="#fff";ctx.lineWidth=2.5;ctx.stroke();
+  ctx.fillStyle="#10131c";ctx.font="800 "+Math.round(r*1.2)+"px 'Baloo 2',sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(o.letter,x,y+1);
+  ctx.textBaseline="alphabetic";
+}
+function drawPlayer(now){
+  const x=laneX(lane,.02);
+  let y=roadY(.02),hgt=H*.16;
+  if(jump)y-=H*.09;
+  if(duck)hgt*=.52;
+  /* người que đáng yêu */
+  ctx.strokeStyle="#fff";ctx.lineWidth=6;ctx.lineCap="round";
+  const headR=hgt*.22,top=y-hgt;
+  ctx.fillStyle="#ffd166";
+  ctx.beginPath();ctx.arc(x,top+headR,headR,0,7);ctx.fill();
+  ctx.beginPath();ctx.moveTo(x,top+headR*2);ctx.lineTo(x,y-hgt*.3);ctx.stroke();
+  const sw=Math.sin(now/120)*(duck?2:8);
+  ctx.beginPath();ctx.moveTo(x,top+headR*2.3);ctx.lineTo(x-hgt*.3,top+headR*2.3+sw);ctx.moveTo(x,top+headR*2.3);ctx.lineTo(x+hgt*.3,top+headR*2.3-sw);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x,y-hgt*.3);ctx.lineTo(x-hgt*.22,y);ctx.moveTo(x,y-hgt*.3);ctx.lineTo(x+hgt*.22,y);ctx.stroke();
+  /* bóng */
+  ctx.fillStyle="rgba(0,0,0,.35)";
+  ctx.beginPath();ctx.ellipse(x,roadY(.02)+8,hgt*.32,8,0,0,7);ctx.fill();
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  resize();
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  /* nền camera */
+  if(mode==="cam"&&video.videoWidth){
+    const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s;
+    ctx.save();
+    if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
+    ctx.drawImage(video,(W-dw)/2,(H-dh)/2,dw,dh);
+    ctx.restore();
+    ctx.fillStyle="rgba(10,13,26,.5)";ctx.fillRect(0,0,W,H);
+    if(pose&&video.currentTime!==lastVideoTime&&!document.hidden){
+      lastVideoTime=video.currentTime;
+      try{processPose(pose.detectForVideo(video,now),now);}catch(e){console.error(e);}
+    }
+  }
+  /* điều khiển bằng nút */
+  if(mode==="touch"){
+    lane=kLane;
+    duck=kDuck||now-duckHold<650;
+    jump=now-kJumpT<650;
+  }
+  /* con đường */
+  if(mode){
+    const hor=H*.34;
+    ctx.fillStyle="rgba(27,37,64,.55)";
+    ctx.beginPath();
+    ctx.moveTo(W/2-W*.4*.5,hor);ctx.lineTo(W/2+W*.4*.5,hor);
+    ctx.lineTo(W/2+W*.8*.6,H);ctx.lineTo(W/2-W*.8*.6,H);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,.25)";ctx.lineWidth=2;
+    for(const b of[.5,1.5]){
+      const xf=(laneX(Math.floor(b),1)+laneX(Math.ceil(b),1))/2;
+      const xn=(laneX(Math.floor(b),0)+laneX(Math.ceil(b),0))/2;
+      ctx.beginPath();ctx.moveTo(xf,hor);ctx.lineTo(xn,H);ctx.stroke();
+    }
+  }
+  if(playing){
+    const gap=Math.max(1300,2600-level*220);
+    if(now-lastSpawn>gap){lastSpawn=now;spawn();}
+    for(const o of obstacles){
+      o.z-=0.0045+level*.0006;
+      if(!o.judged&&o.z<=.1){o.judged=true;judge(o);}
+    }
+    obstacles=obstacles.filter(o=>o.z>-.15);
+    /* nhắc động tác cho chướng ngại gần nhất */
+    const nxt=obstacles.find(o=>!o.judged);
+    if(nxt&&nxt.z<.55){
+      const c=$("cue");
+      c.textContent=nxt.kind==="duck"?"⤵ CÚI!":nxt.kind==="jump"?"⤴ NHẢY!":["⬅ SANG TRÁI!","● VÀO GIỮA!","SANG PHẢI ➡"][nxt.free];
+      c.hidden=false;
+    } else $("cue").hidden=true;
+  } else $("cue").hidden=true;
+  /* vẽ chướng ngại xa trước gần sau */
+  const os=[...obstacles].sort((a,b)=>b.z-a.z);
+  for(const o of os)if(o.z>.05)drawObstacle(o);
+  if(mode&&(playing||base))drawPlayer(now);
+  /* dáng người thật */
+  if(lm&&mode==="cam"){
+    ctx.strokeStyle="rgba(95,211,141,.6)";ctx.lineWidth=4;ctx.lineCap="round";
+    const B=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+    for(const [a,b] of B){if(lm[a].v>.3&&lm[b].v>.3){ctx.beginPath();ctx.moveTo(lm[a].x,lm[a].y);ctx.lineTo(lm[b].x,lm[b].y);ctx.stroke();}}
+    if(lm[0].v>.3){ctx.fillStyle="rgba(95,211,141,.7)";ctx.beginPath();ctx.arc(lm[0].x,lm[0].y,12,0,7);ctx.fill();}
+  }
+  /* tia sáng */
+  particles=particles.filter(p=>p.life>0);
+  for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.15;p.life-=.03;ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,4,0,7);ctx.fill();}
+  ctx.globalAlpha=1;
+  if(flash>0){ctx.fillStyle="rgba(255,60,60,"+flash*.35+")";ctx.fillRect(0,0,W,H);flash-=.06;}
+  if(bannerT&&now-bannerT>1900){$("banner").hidden=true;bannerT=0;}
+}
+
+/* ============ Giao diện ============ */
+let toastTimer=0;
+function toast(t){
+  $("toast").textContent=t;$("toast").hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2600);
+}
+function showErr(msg){const e=$("err");e.textContent=msg;e.hidden=false;$("b-cam").disabled=false;$("b-cam").textContent="Thử bật camera lại";}
+$("b-again").onclick=()=>{
+  initAudio();
+  if(mode==="cam"){$("over").hidden=true;$("calib").hidden=false;$("calib-msg").textContent="Đứng thẳng, nhìn vào camera, giữ yên một chút…";calibSamples=[];base=null;calibrating=true;}
+  else resetGame();
+};
+$("b-touch").onclick=()=>{initAudio();mode="touch";$("start").hidden=true;$("hud").hidden=false;resetGame();toast("Dùng 4 nút dưới màn hình hoặc phím mũi tên.");};
+$("b-cam").onclick=async()=>{
+  initAudio();
+  const btn=$("b-cam");btn.disabled=true;$("err").hidden=true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    showErr("Trang này chưa được phép dùng camera. Hãy mở bằng Safari hoặc Chrome.");return;
+  }
+  try{
+    btn.textContent="Đang mở camera…";
+    const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"user",width:{ideal:960},height:{ideal:540}}});
+    video.srcObject=stream;await video.play();
+    mirror=stream.getVideoTracks()[0].getSettings().facingMode!=="environment";
+  }catch(e){
+    showErr(e&&e.name==="NotAllowedError"?"Camera đang bị chặn. Nếu đang xem trong ứng dụng khác thì mở trang bằng Safari hoặc Chrome, rồi cho phép Camera.":"Không mở được camera. Kiểm tra xem có ứng dụng khác đang dùng camera không rồi thử lại.");return;
+  }
+  try{
+    btn.textContent="Đang tải bộ nhận diện dáng người…";
+    const base2="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+    const {FilesetResolver,PoseLandmarker}=await import(base2+"/vision_bundle.mjs");
+    const files=await FilesetResolver.forVisionTasks(base2+"/wasm");
+    const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",delegate:d},runningMode:"VIDEO",numPoses:1});
+    try{pose=await PoseLandmarker.createFromOptions(files,opt("GPU"));}
+    catch(_){pose=await PoseLandmarker.createFromOptions(files,opt("CPU"));}
+  }catch(e){
+    console.error(e);showErr("Không tải được bộ nhận diện dáng người. Máy cần có mạng Internet. Kiểm tra mạng rồi thử lại.");return;
+  }
+  mode="cam";$("start").hidden=true;$("hud").hidden=false;
+  $("calib").hidden=false;calibrating=true;calibSamples=[];
+};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
