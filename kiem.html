@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Kiếm Ánh Sáng</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Bố cục: sân khấu camera phủ kín màn hình, HUD tim + điểm ở trên, bảng từ vựng hiện to giữa màn */
+:root{
+  color-scheme:dark;
+  --bg:#0d1020; --bg2:#1a2038; --ink:#f7f1e6; --mute:#b9c0d4;
+  --accent:#4cc9f0; --accent-ink:#06222e; --panel:rgba(13,16,32,.78); --line:rgba(255,255,255,.16);
+  --display:"Baloo 2","Be Vietnam Pro",system-ui,sans-serif;
+  --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;background:radial-gradient(120% 90% at 50% 10%,var(--bg2),var(--bg))}
+#cam{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+
+.bar{position:fixed;left:0;right:0;display:flex;gap:10px;padding:10px 12px;align-items:center;justify-content:center;flex-wrap:wrap;pointer-events:none}
+.bar>*{pointer-events:auto}
+#top{top:0}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 18px;min-height:52px;min-width:120px;
+  font-family:var(--display);font-weight:600;font-size:18px;backdrop-filter:blur(8px)}
+.btn:active{transform:scale(.97)}
+.btn.main{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.small{min-width:0;min-height:44px;font-size:16px;padding:8px 14px;border-radius:999px}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;pointer-events:none}
+#hud>*{pointer-events:auto}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-family:var(--display);font-weight:800;font-size:21px;backdrop-filter:blur(8px)}
+#hearts{color:#ff6b6b;letter-spacing:3px}
+
+#banner{position:fixed;left:50%;top:18%;transform:translateX(-50%);text-align:center;pointer-events:none;
+  background:var(--panel);border:2px solid var(--accent);border-radius:22px;padding:12px 28px;backdrop-filter:blur(8px)}
+#banner .en{font-family:var(--display);font-weight:800;font-size:clamp(34px,7vw,54px);color:var(--accent)}
+#banner .vi{font-size:clamp(19px,4vw,26px);color:var(--ink)}
+
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#1a1f2e;border-radius:16px;
+  padding:10px 18px;font-weight:600;max-width:92vw;text-align:center}
+
+.cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(7,10,22,.84);backdrop-filter:blur(6px);overflow:auto;touch-action:pan-y}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:26px;padding:26px 24px;max-width:560px;width:100%;display:flex;flex-direction:column;gap:14px}
+.card h1{font-family:var(--display);font-weight:800;font-size:40px;line-height:1.05;margin:0;color:var(--accent)}
+.card h2{font-family:var(--display);font-weight:800;font-size:30px;margin:0;text-align:center}
+.card p{margin:0;color:var(--mute)}
+.steps{display:flex;flex-direction:column;gap:10px;margin:4px 0;padding:0;list-style:none}
+.steps li{display:flex;gap:12px;align-items:center;color:var(--ink)}
+.steps .n{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:21px;background:rgba(255,255,255,.12)}
+.card .btn{width:100%}
+#err{color:#ffb4a8;font-weight:600}
+.big{font-family:var(--display);font-weight:800;font-size:54px;text-align:center;margin:0}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<video id="cam" playsinline muted></video>
+
+<div id="hud" hidden>
+  <a class="btn small" href="./">⌂</a>
+  <span class="pill" id="hearts">♥♥♥</span>
+  <span class="pill" id="score">0</span>
+</div>
+
+<div id="banner" hidden><div class="en"></div><div class="vi"></div></div>
+<div id="toast" hidden></div>
+
+<div class="cover" id="start">
+  <div class="card">
+    <h1>⚔️ Kiếm Ánh Sáng</h1>
+    <p>Chém quái vật mang từ tiếng Anh, đừng cho chúng chạm viên ngọc của bé!</p>
+    <ul class="steps">
+      <li><span class="n">🖐️</span><span><b>Xòe bàn tay 2 lần liên tiếp</b> để rút kiếm ra (làm lại lần nữa để cất kiếm).</span></li>
+      <li><span class="n">⚔️</span><span>Vung tay — kiếm chém theo. Chạm quái là quái nổ, máy đọc to từ tiếng Anh.</span></li>
+      <li><span class="n">✊</span><span><b>Nắm đấm</b> hướng về quái để bắn tơ dính quái ở xa.</span></li>
+      <li><span class="n">💎</span><span>Quái chạm viên ngọc ở giữa đáy màn hình là mất 1 tim. Có 3 tim.</span></li>
+    </ul>
+    <button class="btn main" id="b-cam">Bật camera và chơi</button>
+    <button class="btn" id="b-touch">Chơi bằng chuột hoặc chạm màn hình</button>
+    <p id="err" hidden></p>
+    <p>Hình từ camera chỉ xử lý ngay trên máy này, không gửi đi đâu. <a href="./" style="color:var(--mute)">⟵ Về sân chơi</a></p>
+  </div>
+</div>
+
+<div class="cover" id="over" hidden>
+  <div class="card">
+    <h2>Hết lượt rồi!</h2>
+    <p class="big" id="final">0 điểm</p>
+    <p id="best" style="text-align:center"></p>
+    <button class="btn main" id="b-again">Chơi lại</button>
+    <a class="btn" href="./" style="justify-content:center">Về sân chơi</a>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ Từ vựng ============ */
+const VOCAB=[
+["cat","con mèo"],["dog","con chó"],["fish","con cá"],["bird","con chim"],["duck","con vịt"],
+["pig","con lợn"],["cow","con bò"],["bee","con ong"],["frog","con ếch"],["ant","con kiến"],
+["red","màu đỏ"],["blue","màu xanh dương"],["green","màu xanh lá"],["yellow","màu vàng"],
+["pink","màu hồng"],["black","màu đen"],["white","màu trắng"],["orange","màu cam"],
+["one","số một"],["two","số hai"],["three","số ba"],["four","số bốn"],["five","số năm"],
+["six","số sáu"],["seven","số bảy"],["eight","số tám"],["nine","số chín"],["ten","số mười"],
+["cup","cái cốc"],["bed","cái giường"],["door","cái cửa"],["chair","cái ghế"],["table","cái bàn"],
+["book","quyển sách"],["ball","quả bóng"],["hat","cái mũ"],["shoe","chiếc giày"],["clock","đồng hồ"],
+["run","chạy"],["jump","nhảy"],["eat","ăn"],["sleep","ngủ"],["sit","ngồi"],
+["clap","vỗ tay"],["swim","bơi"],["read","đọc sách"],["walk","đi bộ"],["sing","hát"]
+];
+function say(en,vi){
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(en);u.lang="en-US";u.rate=.8;speechSynthesis.speak(u);
+    if(vi){const v=new SpeechSynthesisUtterance(vi);v.lang="vi-VN";v.rate=1;speechSynthesis.speak(v);}
+  }catch(e){}
+}
+
+/* ============ Âm thanh hiệu ứng ============ */
+let actx=null,master=null;
+function initAudio(){
+  if(actx){if(actx.state==="suspended")actx.resume();return;}
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  actx=new AC();master=actx.createGain();master.gain.value=.5;master.connect(actx.destination);
+}
+function blip(f0,f1,dur,type,vol){
+  if(!actx)return;if(actx.state==="suspended")actx.resume();
+  const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
+  o.type=type||"sine";o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);
+  g.gain.setValueAtTime(vol||.5,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur);
+}
+const sndKill=()=>{blip(700,120,.22,"triangle",.6);blip(1400,300,.15,"sine",.3);};
+const sndWeb=()=>blip(300,900,.12,"sine",.35);
+const sndHurt=()=>blip(160,60,.4,"square",.5);
+const sndSword=()=>blip(200,500,.2,"sine",.3);
+
+/* ============ Trạng thái ============ */
+const $=id=>document.getElementById(id);
+const cv=$("stage"),ctx=cv.getContext("2d"),video=$("cam");
+if(!ctx.roundRect)ctx.roundRect=function(x,y,w,h,r){this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();};
+let W=0,H=0,dpr=1;
+let mode=null,playing=false,score=0,hearts=3,level=0;
+let monsters=[],webs=[],particles=[],lastSpawn=0,bannerT=0;
+let landmarker=null,mirror=true,lastVideoTime=-1;
+const hands={};
+const COLORS=["#ff6b6b","#ffd166","#5fd38d","#4cc9f0","#b28dff","#ff8fd0","#ff9f43"];
+
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=cv.clientWidth,h=cv.clientHeight;
+  if(w!==W||h!==H||cv.width!==Math.round(w*dpr)){W=w;H=h;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function segCircle(a,b,c,r){
+  const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;
+  let t=L?((c.x-a.x)*dx+(c.y-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));
+  return Math.hypot(c.x-(a.x+t*dx),c.y-(a.y+t*dy))<r;
+}
+
+/* ============ Quái vật ============ */
+function core(){return {x:W/2,y:H-54};}
+function spawnMonster(){
+  if(monsters.length>=Math.min(5,2+Math.floor(level/3)))return;
+  const side=Math.random();let x,y;
+  if(side<.5)x=Math.random()*W,y=-50;
+  else if(side<.75)x=-50,y=Math.random()*H*.5;
+  else x=W+50,y=Math.random()*H*.5;
+  const used=monsters.map(m=>m.word[0]);
+  let w;do{w=VOCAB[Math.floor(Math.random()*VOCAB.length)];}while(used.includes(w[0]));
+  monsters.push({x,y,word:w,r:Math.min(W,H)*.075,c:COLORS[Math.floor(Math.random()*COLORS.length)],
+    sp:(Math.min(W,H)*.05)*(1+level*.08),wob:Math.random()*7,wrapped:false,vy:0,hp:1});
+}
+function burst(x,y,c,n){
+  for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*7,vy:(Math.random()-.5)*7-1,life:1,c});
+}
+function killMonster(m,how){
+  m.dead=true;score+=how==="web"?15:10;level=Math.floor(score/50);
+  $("score").textContent=score;
+  burst(m.x,m.y,m.c,22);sndKill();
+  showWord(m.word);
+}
+function showWord(w){
+  const b=$("banner");b.querySelector(".en").textContent=w[0].toUpperCase();
+  b.querySelector(".vi").textContent=w[1];b.hidden=false;bannerT=performance.now();
+  say(w[0],w[1]);
+}
+function hurt(m){
+  m.dead=true;burst(m.x,m.y,"#ff6b6b",16);sndHurt();
+  hearts--;$("hearts").textContent="♥".repeat(hearts)+"♡".repeat(3-hearts);
+  if(hearts<=0)gameOver();
+}
+function gameOver(){
+  playing=false;$("over").hidden=false;
+  $("final").textContent=score+" điểm";
+  let best=0;try{best=+localStorage.getItem("kiem_best")||0;if(score>best){best=score;localStorage.setItem("kiem_best",best);}}catch(e){}
+  $("best").textContent=best?("Kỷ lục trên máy này: "+best+" điểm"):"";
+}
+function resetGame(){
+  monsters=[];webs=[];particles=[];score=0;hearts=3;level=0;lastSpawn=0;
+  $("score").textContent="0";$("hearts").textContent="♥♥♥";
+  $("over").hidden=true;playing=true;
+}
+
+/* ============ Kiếm & tơ ============ */
+function swordLine(h){
+  const P=h.pts,palm={x:(P[0].x+P[9].x)/2,y:(P[0].y+P[9].y)/2};
+  const dx=P[9].x-P[0].x,dy=P[9].y-P[0].y,L=Math.hypot(dx,dy)||1;
+  const len=L*3.4;
+  return {a:palm,b:{x:palm.x+dx/L*len,y:palm.y+dy/L*len}};
+}
+function shootWeb(from,dir){
+  const L=Math.hypot(dir.x,dir.y)||1;
+  webs.push({x:from.x,y:from.y,vx:dir.x/L*Math.min(W,H)*.035,vy:dir.y/L*Math.min(W,H)*.035,from:{...from},life:60});
+  sndWeb();
+}
+
+/* ============ Nhận diện bàn tay ============ */
+const TIPS=[4,8,12,16,20];
+function mapLm(l){
+  const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2;
+  return {x:ox+(mirror?1-l.x:l.x)*vw*s,y:oy+l.y*vh*s};
+}
+function processHands(res,now){
+  const seen={},count={};
+  (res.landmarks||[]).forEach((lms,i)=>{
+    const label=(res.handedness&&res.handedness[i]&&res.handedness[i][0]&&res.handedness[i][0].categoryName)||"H";
+    count[label]=(count[label]||0)+1;
+    const key=label+count[label];seen[key]=true;
+    let h=hands[key];
+    const raw=lms.map(mapLm);
+    if(!h||now-h.t>400)h=hands[key]={pts:raw,prevTip:null,open:false,fist:false,opens:[],sword:false,webT:0,t:now};
+    else h.pts=raw.map((p,j)=>({x:h.pts[j].x+(p.x-h.pts[j].x)*.6,y:h.pts[j].y+(p.y-h.pts[j].y)*.6}));
+    h.t=now;
+    const P=h.pts,size=dist(P[0],P[9])||1;
+    /* xòe / nắm */
+    const ext=[[8,6],[12,10],[16,14],[20,18]].map(([t,q])=>dist(P[t],P[0])>dist(P[q],P[0])*1.1);
+    const nExt=ext.filter(Boolean).length;
+    const open=nExt===4&&dist(P[4],P[8])/size>.5;
+    const fist=nExt<=1;
+    /* xòe 2 lần => bật/tắt kiếm */
+    if(open&&!h.open){
+      h.opens.push(now);h.opens=h.opens.filter(t=>now-t<1300);
+      if(h.opens.length>=2){h.sword=!h.sword;h.opens=[];sndSword();toast(h.sword?"Đã rút kiếm! Vung tay để chém.":"Đã cất kiếm.");}
+    }
+    /* nắm đấm => bắn tơ */
+    if(fist&&!h.fist&&!h.sword&&now-h.webT>800&&playing){
+      h.webT=now;
+      const palm={x:(P[0].x+P[9].x)/2,y:(P[0].y+P[9].y)/2};
+      let dir={x:P[9].x-P[0].x,y:P[9].y-P[0].y};
+      let near=null,nd=1e9;
+      for(const m of monsters)if(!m.wrapped){const d=dist(palm,m);if(d<nd){nd=d;near=m;}}
+      if(near)dir={x:near.x-palm.x,y:near.y-palm.y};
+      shootWeb(palm,dir);
+    }
+    h.open=open;h.fist=fist;
+    /* kiếm chém */
+    if(h.sword&&playing){
+      const s=swordLine(h);
+      for(const m of monsters)if(!m.dead&&!m.wrapped&&segCircle(s.a,s.b,m,m.r))killMonster(m,"sword");
+      h.lastSword=s;
+    } else h.lastSword=null;
+  });
+  for(const k in hands)if(!seen[k]&&now-hands[k].t>400)delete hands[k];
+}
+
+/* ============ Chuột / chạm ============ */
+const pointers={};let lastTap=0;
+function pt(e){const r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+cv.addEventListener("pointerdown",e=>{
+  if(!mode)return;initAudio();
+  const p=pt(e),now=performance.now();
+  if(mode==="touch"&&now-lastTap<350&&playing){
+    const c=core();shootWeb({x:c.x,y:c.y-30},{x:p.x-c.x,y:p.y-c.y+30});
+  }
+  lastTap=now;
+  pointers[e.pointerId]={p};
+  try{cv.setPointerCapture(e.pointerId);}catch(_){}
+});
+cv.addEventListener("pointermove",e=>{
+  const q=pointers[e.pointerId];if(!q)return;
+  const p=pt(e);
+  if(mode==="touch"&&playing){
+    for(const m of monsters)if(!m.dead&&!m.wrapped&&segCircle(q.p,p,m,m.r))killMonster(m,"sword");
+    q.trail=p;
+  }
+  q.p=p;
+});
+function pEnd(e){delete pointers[e.pointerId];}
+cv.addEventListener("pointerup",pEnd);cv.addEventListener("pointercancel",pEnd);
+
+/* ============ Vẽ ============ */
+function drawMonster(m,now){
+  const wob=Math.sin(now/180+m.wob)*m.r*.12;
+  ctx.save();ctx.translate(m.x,m.y+wob);
+  /* cánh */
+  const fl=Math.sin(now/90+m.wob)*.5;
+  ctx.fillStyle="rgba(255,255,255,.35)";
+  for(const s of[-1,1]){
+    ctx.save();ctx.rotate(s*(0.5+fl*.3));
+    ctx.beginPath();ctx.ellipse(s*m.r*.95,-m.r*.25,m.r*.55,m.r*.3,0,0,7);ctx.fill();ctx.restore();
+  }
+  /* thân */
+  ctx.fillStyle=m.c;ctx.beginPath();ctx.arc(0,0,m.r,0,7);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.25)";ctx.beginPath();ctx.arc(-m.r*.3,-m.r*.35,m.r*.35,0,7);ctx.fill();
+  /* mắt + miệng */
+  ctx.fillStyle="#fff";
+  ctx.beginPath();ctx.arc(-m.r*.32,-m.r*.1,m.r*.22,0,7);ctx.arc(m.r*.32,-m.r*.1,m.r*.22,0,7);ctx.fill();
+  ctx.fillStyle="#10131c";
+  ctx.beginPath();ctx.arc(-m.r*.28,-m.r*.08,m.r*.1,0,7);ctx.arc(m.r*.36,-m.r*.08,m.r*.1,0,7);ctx.fill();
+  ctx.strokeStyle="#10131c";ctx.lineWidth=m.r*.08;ctx.lineCap="round";
+  ctx.beginPath();ctx.arc(0,m.r*.3,m.r*.3,.3,Math.PI-.3);ctx.stroke();
+  /* tơ quấn */
+  if(m.wrapped){
+    ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=2.5;
+    for(let i=-2;i<=2;i++){ctx.beginPath();ctx.ellipse(0,0,m.r*1.05,m.r*(.25+Math.abs(i)*.28),i*.5,0,7);ctx.stroke();}
+  }
+  ctx.restore();
+  /* nhãn từ */
+  ctx.fillStyle="rgba(13,16,32,.8)";
+  const label=m.word[0],fw=Math.max(56,label.length*14+26);
+  ctx.beginPath();ctx.roundRect(m.x-fw/2,m.y+m.r+8+wob,fw,30,15);ctx.fill();
+  ctx.strokeStyle=m.c;ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle="#fff";ctx.font="800 19px 'Baloo 2','Be Vietnam Pro',sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(label,m.x,m.y+m.r+24+wob);
+}
+function drawSword(s,now){
+  const g=ctx.createLinearGradient(s.a.x,s.a.y,s.b.x,s.b.y);
+  g.addColorStop(0,"#fff");g.addColorStop(1,"rgba(76,201,240,0)");
+  ctx.lineCap="round";
+  ctx.strokeStyle="rgba(76,201,240,.35)";ctx.lineWidth=22;
+  ctx.beginPath();ctx.moveTo(s.a.x,s.a.y);ctx.lineTo(s.b.x,s.b.y);ctx.stroke();
+  ctx.strokeStyle=g;ctx.lineWidth=9;
+  ctx.beginPath();ctx.moveTo(s.a.x,s.a.y);ctx.lineTo(s.b.x,s.b.y);ctx.stroke();
+  ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(s.a.x,s.a.y,12,0,7);ctx.fill();
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  resize();
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  if(mode==="cam"&&video.videoWidth){
+    const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s;
+    ctx.save();
+    if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
+    ctx.drawImage(video,(W-dw)/2,(H-dh)/2,dw,dh);
+    ctx.restore();
+    ctx.fillStyle="rgba(8,11,24,.45)";ctx.fillRect(0,0,W,H);
+    if(landmarker&&video.currentTime!==lastVideoTime&&!document.hidden){
+      lastVideoTime=video.currentTime;
+      try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
+    }
+  }
+  if(playing){
+    /* sinh quái */
+    const gap=Math.max(1100,2600-level*180);
+    if(now-lastSpawn>gap){lastSpawn=now;spawnMonster();}
+    /* quái di chuyển */
+    const c=core();
+    for(const m of monsters){
+      if(m.wrapped){m.vy+=.5;m.y+=m.vy;if(m.y>H+80)m.dead=true;continue;}
+      const d=dist(m,c)||1;
+      m.x+=(c.x-m.x)/d*m.sp/60;m.y+=(c.y-m.y)/d*m.sp/60;
+      if(d<m.r+34)hurt(m);
+    }
+    monsters=monsters.filter(m=>!m.dead);
+    /* tơ bay */
+    for(const w of webs){
+      w.x+=w.vx;w.y+=w.vy;w.life--;
+      for(const m of monsters)if(!m.wrapped&&dist(w,m)<m.r){m.wrapped=true;m.vy=-2;killMonster(m,"web");m.dead=false;w.life=0;break;}
+    }
+    webs=webs.filter(w=>w.life>0&&w.x>-60&&w.x<W+60&&w.y>-60&&w.y<H+60);
+  }
+  /* viên ngọc */
+  if(mode){
+    const c=core(),pu=.5+.5*Math.sin(now/300);
+    ctx.fillStyle="rgba(76,201,240,"+(.25+pu*.2)+")";
+    ctx.beginPath();ctx.arc(c.x,c.y,40+pu*6,0,7);ctx.fill();
+    ctx.fillStyle="#bfeafc";
+    ctx.save();ctx.translate(c.x,c.y);ctx.rotate(.785);ctx.fillRect(-16,-16,32,32);ctx.restore();
+  }
+  for(const m of monsters)drawMonster(m,now);
+  /* tơ */
+  ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=2.5;
+  for(const w of webs){
+    ctx.beginPath();ctx.moveTo(w.from.x,w.from.y);ctx.lineTo(w.x,w.y);ctx.stroke();
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(w.x,w.y,7,0,7);ctx.fill();
+  }
+  /* bàn tay + kiếm */
+  for(const k in hands){
+    const h=hands[k],P=h.pts;
+    ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=3;ctx.lineCap="round";
+    [[0,1,2,3,4],[0,5,6,7,8],[9,10,11,12],[13,14,15,16],[0,17,18,19,20],[5,9,13,17]].forEach(ch=>{ctx.beginPath();ch.forEach((j,i)=>i?ctx.lineTo(P[j].x,P[j].y):ctx.moveTo(P[j].x,P[j].y));ctx.stroke();});
+    if(h.lastSword)drawSword(h.lastSword,now);
+  }
+  /* tia sáng */
+  particles=particles.filter(p=>p.life>0);
+  if(particles.length>400)particles.splice(0,particles.length-400);
+  for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.life-=.025;ctx.globalAlpha=Math.max(0,Math.min(1,p.life));ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,4,0,7);ctx.fill();}
+  ctx.globalAlpha=1;
+  if(bannerT&&now-bannerT>1900){$("banner").hidden=true;bannerT=0;}
+}
+
+/* ============ Giao diện ============ */
+let toastTimer=0;
+function toast(t){
+  $("toast").textContent=t;$("toast").hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2600);
+}
+function enter(m){
+  mode=m;$("start").hidden=true;$("hud").hidden=false;resetGame();
+  if(m==="touch")toast("Quẹt ngón tay qua quái để chém. Chạm nhanh 2 lần để bắn tơ.");
+  else toast("Xòe bàn tay 2 lần để rút kiếm!");
+}
+function showErr(msg){const e=$("err");e.textContent=msg;e.hidden=false;$("b-cam").disabled=false;$("b-cam").textContent="Thử bật camera lại";}
+$("b-again").onclick=()=>{initAudio();resetGame();};
+$("b-touch").onclick=()=>{initAudio();enter("touch");};
+$("b-cam").onclick=async()=>{
+  initAudio();
+  const btn=$("b-cam");btn.disabled=true;$("err").hidden=true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    showErr("Trang này chưa được phép dùng camera. Hãy mở bằng Safari hoặc Chrome.");return;
+  }
+  try{
+    btn.textContent="Đang mở camera…";
+    const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"user",width:{ideal:960},height:{ideal:540}}});
+    video.srcObject=stream;await video.play();
+    mirror=stream.getVideoTracks()[0].getSettings().facingMode!=="environment";
+  }catch(e){
+    showErr(e&&e.name==="NotAllowedError"?"Camera đang bị chặn. Nếu đang xem trong ứng dụng khác thì mở trang bằng Safari hoặc Chrome, rồi cho phép Camera.":"Không mở được camera. Kiểm tra xem có ứng dụng khác đang dùng camera không rồi thử lại.");return;
+  }
+  try{
+    btn.textContent="Đang tải bộ nhận diện bàn tay…";
+    const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+    const {FilesetResolver,HandLandmarker}=await import(base+"/vision_bundle.mjs");
+    const files=await FilesetResolver.forVisionTasks(base+"/wasm");
+    const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2});
+    try{landmarker=await HandLandmarker.createFromOptions(files,opt("GPU"));}
+    catch(_){landmarker=await HandLandmarker.createFromOptions(files,opt("CPU"));}
+  }catch(e){
+    console.error(e);showErr("Không tải được bộ nhận diện bàn tay. Máy cần có mạng Internet. Kiểm tra mạng rồi thử lại.");return;
+  }
+  enter("cam");
+};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
