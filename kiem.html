@@ -168,6 +168,8 @@ swordImg.src="sword.png";
 /* Ảnh quái tùy chọn: đặt quai1.png, quai2.png… đến quai8.png (vuông, nền trong suốt,
    con vật ở giữa) cạnh file này — game tự trộn các con đã có vào đàn quái */
 const MIMG=[];
+/* quái có sẵn: ảnh khủng long trong kho */
+for(const f of ["dino.png"]){const im=new Image();im.onload=()=>MIMG.push(im);im.src=f;}
 for(let i=1;i<=8;i++){const im=new Image();im.onload=()=>MIMG.push(im);im.src="quai"+i+".png";}
 
 function resize(){
@@ -337,6 +339,19 @@ cv.addEventListener("pointerup",pEnd);cv.addEventListener("pointercancel",pEnd);
 /* ============ Vẽ ============ */
 function drawMonster(m,now){
   const wob=Math.sin(now/180+m.wob)*m.r*.12;
+  if(m.img){ /* quái bằng ảnh: lắc lư, nghiêng qua lại */
+    ctx.save();ctx.translate(m.x,m.y+wob);
+    ctx.rotate(Math.sin(now/300+m.wob)*.14);
+    const d=m.r*2.4;
+    ctx.drawImage(m.img,-d/2,-d/2,d,d);
+    if(m.wrapped){
+      ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=2.5;
+      for(let i=-2;i<=2;i++){ctx.beginPath();ctx.ellipse(0,0,m.r*1.1,m.r*(.3+Math.abs(i)*.3),i*.5,0,7);ctx.stroke();}
+    }
+    ctx.restore();
+    drawMonLabel(m,wob);
+    return;
+  }
   ctx.save();ctx.translate(m.x,m.y+wob);
   /* cánh */
   const fl=Math.sin(now/90+m.wob)*.5;
@@ -361,7 +376,9 @@ function drawMonster(m,now){
     for(let i=-2;i<=2;i++){ctx.beginPath();ctx.ellipse(0,0,m.r*1.05,m.r*(.25+Math.abs(i)*.28),i*.5,0,7);ctx.stroke();}
   }
   ctx.restore();
-  /* nhãn từ */
+  drawMonLabel(m,wob);
+}
+function drawMonLabel(m,wob){
   ctx.fillStyle="rgba(13,16,32,.8)";
   const label=m.word[0],fw=Math.max(56,label.length*14+26);
   ctx.beginPath();ctx.roundRect(m.x-fw/2,m.y+m.r+8+wob,fw,30,15);ctx.fill();
@@ -369,6 +386,7 @@ function drawMonster(m,now){
   ctx.fillStyle="#fff";ctx.font="800 19px 'Baloo 2','Be Vietnam Pro',sans-serif";
   ctx.textAlign="center";ctx.textBaseline="middle";
   ctx.fillText(label,m.x,m.y+m.r+24+wob);
+  ctx.textBaseline="alphabetic";
 }
 function drawSword(s,now,trail){
   ctx.lineCap="round";
