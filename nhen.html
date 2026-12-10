@@ -80,6 +80,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     <a class="btn small glass" href="./" style="padding:9px 14px">⌂</a>
     <div class="glass" id="time-box"><span class="lab">Thời gian</span><div id="time-num">60</div><div id="time-bar"><div id="time-fill"></div></div></div>
     <button class="btn small glass" id="b-mask" hidden>🎭 35%</button>
+    <button class="btn small glass" id="b-music">🎵 Nhạc</button>
   </div>
   <div class="glass" id="score-box"><span class="lab">Điểm</span><div id="score">0</div></div>
 </div>
@@ -119,6 +120,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   </div>
 </div>
 
+<script src="nhac.js"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -141,11 +143,6 @@ function initAudio(){
   if(actx){if(actx.state==="suspended")actx.resume();return;}
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   actx=new AC();master=actx.createGain();master.gain.value=.5;master.connect(actx.destination);
-  /* tiếng muỗi vo ve nền */
-  buzz=actx.createOscillator();buzz.type="sawtooth";buzz.frequency.value=320;
-  buzzGain=actx.createGain();buzzGain.gain.value=0;
-  const lp=actx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=900;
-  buzz.connect(lp);lp.connect(buzzGain);buzzGain.connect(master);buzz.start();
 }
 document.addEventListener("pointerdown",initAudio);
 function blip(f0,f1,dur,type,vol){
@@ -163,8 +160,8 @@ function noise(dur,vol){
   const g=actx.createGain();g.gain.value=vol||.4;
   s.connect(g);g.connect(master);s.start();
 }
-const sndWeb=()=>{blip(1200,260,.16,"sawtooth",.28);noise(.12,.22);};
-const sndHit=()=>{blip(900,120,.16,"square",.4);noise(.1,.3);};
+const sndWeb=()=>{blip(900,320,.14,"triangle",.3);noise(.09,.12);};
+const sndHit=()=>{blip(700,180,.16,"triangle",.42);noise(.07,.14);};
 const sndGold=()=>{blip(784,1568,.18,"triangle",.45);setTimeout(()=>blip(1046,2093,.22,"triangle",.4),110);};
 
 /* ============ Trạng thái ============ */
@@ -597,13 +594,9 @@ function frame(now){
     for(const b of bugs)bugTick(b,dt,now);
   booms=booms.filter(x=>{x.t+=dt/520;return x.t<1;});
     bugs=bugs.filter(b=>!b.dead);
-    /* tiếng vo ve to dần theo số muỗi */
-    if(buzzGain){
-      const tgt=Math.min(.05,bugs.length*.006);
-      buzzGain.gain.value+=(tgt-buzzGain.gain.value)*.05;
-      if(buzz)buzz.frequency.value=300+bugs.length*14;
-    }
-  } else if(buzzGain) buzzGain.gain.value*=.9;
+    /* càng về cuối giờ nhạc càng dồn dập */
+    Nhac.level(timeLeft>40?1:timeLeft>15?2:3);
+  }
   for(const b of bugs)drawBug(b,now);
   webs=webs.filter(w=>{w.t+=dt/420;return w.t<1;});
   for(const w of webs)drawWeb(w);
@@ -630,6 +623,7 @@ function gameOver(){
   $("f-kill").textContent=kills;$("f-combo").textContent=bestCombo;$("f-shot").textContent=shots;
   let best=0;try{best=+localStorage.getItem("nhen_best")||0;if(score>best){best=score;localStorage.setItem("nhen_best",best);}}catch(e){}
   $("best").textContent=best?("Kỷ lục trên máy này: "+best+" điểm"):"";
+  Nhac.stop();Nhac.jingle();
 }
 function resetGame(){
   bugs=[];webs=[];splats=[];booms=[];particles=[];
@@ -638,6 +632,7 @@ function resetGame(){
   $("score").textContent="0";$("time-num").textContent=ROUND;$("time-fill").style.width="100%";
   $("over").hidden=true;$("combo").hidden=true;playing=true;
   for(let i=0;i<3;i++)spawnBug(false);
+  if(actx){Nhac.play(actx,"nhen");Nhac.level(1);}
 }
 function updateMaskBtn(){$("b-mask").textContent="🎭 "+Math.round(maskAlpha*100)+"%";}
 $("b-mask").onclick=()=>{
@@ -695,6 +690,9 @@ $("b-cam").onclick=async()=>{
   }
   enter("cam");
 };
+/* nút bật/tắt nhạc nền (máy nhớ lựa chọn) */
+$("b-music").textContent=Nhac.isOn()?"🎵 Nhạc":"🔇 Nhạc";
+$("b-music").onclick=()=>{initAudio();const on=Nhac.toggle();$("b-music").textContent=on?"🎵 Nhạc":"🔇 Nhạc";};
 requestAnimationFrame(frame);
 </script>
 </body>

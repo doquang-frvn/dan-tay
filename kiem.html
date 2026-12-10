@@ -68,7 +68,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 <video id="cam" playsinline muted></video>
 
 <div id="hud" hidden>
-  <span style="display:flex;gap:8px"><a class="btn small" href="./">⌂</a><button class="btn small" id="b-sword" hidden>⚔️ Kiếm: Bật</button></span>
+  <span style="display:flex;gap:8px"><a class="btn small" href="./">⌂</a><button class="btn small" id="b-sword" hidden>⚔️ Kiếm: Bật</button><button class="btn small" id="b-music">🎵 Nhạc</button></span>
   <span class="pill" id="hearts">♥♥♥</span>
   <span class="pill" id="score">0</span>
 </div>
@@ -103,6 +103,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   </div>
 </div>
 
+<script src="nhac.js"></script>
 <script>
 "use strict";
 /* ============ Từ vựng ============ */
@@ -147,7 +148,7 @@ function blip(f0,f1,dur,type,vol){
 }
 const sndKill=()=>{blip(700,120,.22,"triangle",.6);blip(1400,300,.15,"sine",.3);};
 const sndWeb=()=>blip(300,900,.12,"sine",.35);
-const sndHurt=()=>blip(160,60,.4,"square",.5);
+const sndHurt=()=>blip(300,110,.35,"triangle",.45);
 const sndSword=()=>blip(200,500,.2,"sine",.3);
 
 /* ============ Trạng thái ============ */
@@ -211,6 +212,7 @@ function killMonster(m,how){
   else{m.dead=true;score+=10;}
   level=Math.floor(score/50);
   $("score").textContent=score;
+  Nhac.level(1+Math.min(2,Math.floor(level/2)));   /* càng nhiều điểm nhạc càng dồn dập */
   burst(m.x,m.y,m.c,22);zap(m.x,m.y);sndKill();
   showWord(m.word);
 }
@@ -230,11 +232,13 @@ function gameOver(){
   $("final").textContent=score+" điểm";
   let best=0;try{best=+localStorage.getItem("kiem_best")||0;if(score>best){best=score;localStorage.setItem("kiem_best",best);}}catch(e){}
   $("best").textContent=best?("Kỷ lục trên máy này: "+best+" điểm"):"";
+  Nhac.stop();Nhac.jingle();
 }
 function resetGame(){
   monsters=[];webs=[];particles=[];bolts=[];score=0;hearts=3;level=0;lastSpawn=0;
   $("score").textContent="0";$("hearts").textContent="♥♥♥";
   $("over").hidden=true;playing=true;
+  if(actx)Nhac.play(actx,"kiem");
 }
 
 /* ============ Kiếm & tơ ============ */
@@ -603,6 +607,9 @@ $("b-cam").onclick=async()=>{
   }
   enter("cam");
 };
+/* nút bật/tắt nhạc nền (máy nhớ lựa chọn) */
+$("b-music").textContent=Nhac.isOn()?"🎵 Nhạc":"🔇 Nhạc";
+$("b-music").onclick=()=>{initAudio();const on=Nhac.toggle();$("b-music").textContent=on?"🎵 Nhạc":"🔇 Nhạc";};
 requestAnimationFrame(frame);
 </script>
 </body>
