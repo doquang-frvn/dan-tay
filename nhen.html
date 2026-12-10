@@ -93,6 +93,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       <li><span class="n">🖐️</span><span><b>Đẩy bàn tay về phía màn hình</b> — tơ nhện phóng ra ngay.</span></li>
       <li><span class="n">🤟</span><span>Hoặc làm <b>ký hiệu Người Nhện</b>: gập ngón giữa và ngón đeo nhẫn xuống.</span></li>
       <li><span class="n">👆</span><span>Ngón trỏ chỉ về đâu, tơ bay về đó. Bắn trúng liên tiếp được thưởng điểm.</span></li>
+      <li><span class="n">🎭</span><span>Mặt bé tự động được <b>đeo mặt nạ anh hùng nhện</b> trên màn hình.</span></li>
       <li><span class="n">⏱️</span><span>Mỗi lượt 60 giây. Muỗi vàng được <b>50 điểm</b>.</span></li>
     </ul>
     <button class="btn main" id="b-cam">Bật camera và chơi</button>
@@ -123,9 +124,12 @@ const $=id=>document.getElementById(id);
 const cv=$("stage"),ctx=cv.getContext("2d"),video=$("cam");
 if(!ctx.roundRect)ctx.roundRect=function(x,y,w,h,r){this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();};
 
-/* Ảnh muỗi tùy chọn: thả muoi.png vào kho là game tự dùng */
-const muoiImg=new Image();let muoiOk=false;
-muoiImg.onload=()=>{muoiOk=true;};muoiImg.src="muoi.png";
+/* Ảnh tùy chọn: thả các file này vào kho là game tự dùng thay hình vẽ sẵn.
+   mask.png to_ban.png to_bat.png mang_nhen.png muoi.png muoi_chet.png no.png */
+const IMG={};
+for(const n of ["mask","to_ban","to_bat","mang_nhen","muoi","muoi_chet","no"]){
+  const im=new Image();im.onload=()=>{IMG[n]=im;};im.src=n+".png";
+}
 
 /* ============ Âm thanh ============ */
 const SILENT="data:audio/wav;base64,UklGRogAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YWQAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
@@ -167,8 +171,8 @@ let W=0,H=0,dpr=1;
 let mode=null,playing=false,score=0,kills=0,shots=0,combo=0,bestCombo=0;
 const ROUND=60;
 let timeLeft=ROUND,lastT=0,endT=0;
-let bugs=[],webs=[],splats=[],particles=[],webWall=[];
-let landmarker=null,mirror=true,lastVideoTime=-1;
+let bugs=[],webs=[],splats=[],booms=[],particles=[];
+let landmarker=null,faceDet=null,faces=[],faceTick=0,mirror=true,lastVideoTime=-1;
 const hands={};
 let comboT=0;
 
@@ -193,6 +197,12 @@ function spawnBug(gold){
     sp,wob:Math.random()*7,ang:0,life:0});
 }
 function bugTick(b,dt,now){
+  if(b.dying!==undefined){
+    b.dying+=dt;
+    if(b.dying>260){b.vy+=.0015*dt;b.y+=b.vy*dt;b.rot+=dt*.004;}
+    if(b.dying>1500||b.y>H+90)b.dead=true;
+    return;
+  }
   b.life+=dt;
   if(dist(b,{x:b.tx,y:b.ty})<Math.min(W,H)*.08||b.life>2600){
     b.tx=W*(.1+Math.random()*.8);b.ty=H*(.12+Math.random()*.66);b.life=0;
@@ -214,6 +224,7 @@ function shoot(from,dir){
   /* ngắm hỗ trợ: con muỗi gần hướng tay nhất sẽ bị hút tơ vào */
   let target=null,bestSc=-1;
   for(const b of bugs){
+    if(b.dying!==undefined)continue;
     const vx=b.x-from.x,vy=b.y-from.y,vd=Math.hypot(vx,vy)||1;
     const cosA=(vx*ux+vy*uy)/vd;
     if(cosA<.5)continue;
@@ -228,12 +239,14 @@ function shoot(from,dir){
   if(target)hitBug(target);
 }
 function hitBug(b){
-  b.dead=true;kills++;combo++;
+  if(b.dying!==undefined)return;
+  b.dying=0;b.vy=0;b.rot=0;kills++;combo++;
   if(combo>bestCombo)bestCombo=combo;
   const bonus=Math.min(5,Math.floor(combo/3));
   score+=(b.gold?50:10)+bonus*5;
   $("score").textContent=score;
   splats.push({x:b.x,y:b.y,t:0,gold:b.gold});
+  booms.push({x:b.x,y:b.y,t:0,r:b.r*2.6});
   for(let i=0;i<14;i++)particles.push({x:b.x,y:b.y,vx:(Math.random()-.5)*7,vy:(Math.random()-.5)*7,life:1,c:b.gold?"#ffd45e":"#cfd6ff"});
   if(b.gold)sndGold();else sndHit();
   if(combo>=3){$("combo").textContent="Chuỗi "+combo+"! +"+bonus*5;$("combo").hidden=false;comboT=performance.now();}
@@ -291,8 +304,31 @@ cv.addEventListener("pointerdown",e=>{
 /* ============ Vẽ ============ */
 function drawBug(b,now){
   const s=b.r;
-  ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.sin(now/300+b.wob)*.25);
-  if(muoiOk){ctx.drawImage(muoiImg,-s,-s,s*2,s*2);ctx.restore();return;}
+  const dead=b.dying!==undefined;
+  ctx.save();ctx.translate(b.x,b.y);
+  ctx.rotate(dead?(b.rot||0):Math.sin(now/300+b.wob)*.25);
+  if(dead&&b.dying<260&&IMG.to_bat){ctx.drawImage(IMG.to_bat,-s*1.25,-s*1.25,s*2.5,s*2.5);ctx.restore();return;}
+  if(dead&&IMG.muoi_chet){ctx.drawImage(IMG.muoi_chet,-s,-s,s*2,s*2);ctx.restore();return;}
+  if(!dead&&IMG.muoi){ctx.drawImage(IMG.muoi,-s,-s,s*2,s*2);ctx.restore();return;}
+  if(dead){
+    /* hình vẽ sẵn: muỗi nằm ngửa, chân co lên */
+    ctx.fillStyle=b.gold?"#c9a33f":"#3b3750";
+    ctx.beginPath();ctx.ellipse(0,0,s*.6,s*.28,0,0,7);ctx.fill();
+    ctx.fillStyle=b.gold?"#e3c874":"#565072";
+    ctx.beginPath();ctx.arc(-s*.5,0,s*.28,0,7);ctx.fill();
+    ctx.strokeStyle="#2a2740";ctx.lineWidth=Math.max(1.3,s*.07);ctx.lineCap="round";
+    for(let i=-1;i<=1;i++){
+      ctx.beginPath();ctx.moveTo(i*s*.3,-s*.12);ctx.lineTo(i*s*.36,-s*.6);ctx.stroke();
+    }
+    ctx.strokeStyle="#fff";ctx.lineWidth=Math.max(1.5,s*.09);
+    ctx.beginPath();ctx.moveTo(-s*.62,-s*.14);ctx.lineTo(-s*.42,s*.06);
+    ctx.moveTo(-s*.42,-s*.14);ctx.lineTo(-s*.62,s*.06);ctx.stroke();
+    if(b.dying<260){
+      ctx.strokeStyle="rgba(255,255,255,.95)";ctx.lineWidth=2.4;
+      for(let i=-2;i<=2;i++){ctx.beginPath();ctx.ellipse(0,0,s*1.05,s*(.25+Math.abs(i)*.26),i*.5,0,7);ctx.stroke();}
+    }
+    ctx.restore();return;
+  }
   /* cánh đập nhanh */
   const fl=Math.abs(Math.sin(now/28+b.wob));
   ctx.fillStyle="rgba(230,240,255,"+(.3+fl*.45)+")";
@@ -335,12 +371,23 @@ function drawWeb(w){
     ctx.stroke();
   }
   /* cục tơ đầu mũi */
-  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(b.x,b.y,7,0,7);ctx.fill();
+  if(IMG.to_ban){
+    const sz=Math.min(W,H)*.1;
+    ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(dy,dx)+Math.PI/2);
+    ctx.drawImage(IMG.to_ban,-sz/2,-sz/2,sz,sz);ctx.restore();
+  }else{
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(b.x,b.y,7,0,7);ctx.fill();
+  }
   ctx.globalAlpha=1;
 }
 function drawSplat(s){
   const r=18+s.t*70;
   ctx.globalAlpha=Math.max(0,1-s.t*1.3);
+  if(IMG.mang_nhen){
+    const sz=r*2.2;
+    ctx.drawImage(IMG.mang_nhen,s.x-sz/2,s.y-sz/2,sz,sz);
+    ctx.globalAlpha=1;return;
+  }
   ctx.strokeStyle=s.gold?"#ffd45e":"#ffffff";ctx.lineWidth=3;
   ctx.beginPath();ctx.arc(s.x,s.y,r,0,7);ctx.stroke();
   /* mạng nhện nhỏ còn lại */
@@ -356,6 +403,65 @@ function drawSplat(s){
     ctx.closePath();ctx.stroke();
   }
   ctx.globalAlpha=1;
+}
+function drawBoom(x){
+  if(IMG.no){
+    const sz=x.r*(1+x.t*1.6);
+    ctx.globalAlpha=Math.max(0,1-x.t);
+    ctx.drawImage(IMG.no,x.x-sz/2,x.y-sz/2,sz,sz);
+    ctx.globalAlpha=1;return;
+  }
+  /* hình vẽ sẵn: quầng nổ hình sao */
+  const r=x.r*(.5+x.t*1.5);
+  ctx.globalAlpha=Math.max(0,1-x.t);
+  const g=ctx.createRadialGradient(x.x,x.y,1,x.x,x.y,r);
+  g.addColorStop(0,"rgba(255,255,255,.95)");g.addColorStop(.45,"rgba(255,212,94,.75)");
+  g.addColorStop(1,"rgba(226,60,78,0)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x.x,x.y,r,0,7);ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=3;
+  for(let i=0;i<10;i++){
+    const a=i/10*6.283+x.t,r0=r*.45,r1=r*(.95+(i%2?.25:0));
+    ctx.beginPath();ctx.moveTo(x.x+Math.cos(a)*r0,x.y+Math.sin(a)*r0);
+    ctx.lineTo(x.x+Math.cos(a)*r1,x.y+Math.sin(a)*r1);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
+/* ============ Mặt nạ anh hùng nhện dán lên mặt ============ */
+function drawMask(now){
+  for(const kp of faces){
+    if(kp.length<6)continue;
+    const eR=kp[0],eL=kp[1],nose=kp[2],earR=kp[4],earL=kp[5];
+    const wid=Math.max(Math.hypot(earL.x-earR.x,earL.y-earR.y),Math.hypot(eL.x-eR.x,eL.y-eR.y)*2.3);
+    if(!(wid>10))continue;
+    const ang=Math.atan2(eL.y-eR.y,eL.x-eR.x);
+    const cx=(eR.x+eL.x)/2*.45+nose.x*.55, cy=(eR.y+eL.y)/2*.45+nose.y*.55;
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(ang);
+    const w=wid*1.22,hh=w*1.3;
+    if(IMG.mask){ctx.drawImage(IMG.mask,-w/2,-hh*.56,w,hh);ctx.restore();continue;}
+    /* hình vẽ sẵn: mặt nạ nhện màu chàm, mắt kính hình giọt nước */
+    ctx.fillStyle="#2a2f72";
+    ctx.beginPath();ctx.ellipse(0,0,w*.5,hh*.5,0,0,7);ctx.fill();
+    ctx.strokeStyle="rgba(120,230,255,.55)";ctx.lineWidth=Math.max(1.2,w*.012);
+    for(let i=0;i<8;i++){const a=i/8*6.283;
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*w*.5,Math.sin(a)*hh*.5);ctx.stroke();}
+    for(let k=1;k<=3;k++){
+      ctx.beginPath();
+      for(let i=0;i<=8;i++){const a=i/8*6.283;
+        const x=Math.cos(a)*w*.5*k/3.2,y=Math.sin(a)*hh*.5*k/3.2;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+      ctx.closePath();ctx.stroke();
+    }
+    for(const sgn of[-1,1]){
+      ctx.save();ctx.translate(sgn*w*.2,-hh*.06);ctx.rotate(sgn*.3);
+      ctx.fillStyle="#eaf7ff";
+      ctx.beginPath();ctx.moveTo(0,-hh*.1);
+      ctx.quadraticCurveTo(sgn*w*.22,-hh*.07,sgn*w*.17,hh*.07);
+      ctx.quadraticCurveTo(sgn*w*.04,hh*.12,0,-hh*.1);
+      ctx.fill();
+      ctx.strokeStyle="#0d1030";ctx.lineWidth=Math.max(1.6,w*.02);ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
 }
 function drawHand(h,now){
   const P=h.pts;
@@ -407,6 +513,14 @@ function frame(now){
       lastVideoTime=video.currentTime;
       try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
     }
+    /* nhận diện mặt nhẹ hơn: 3 khung hình một lần */
+    if(faceDet&&!document.hidden&&(faceTick++%3===0)){
+      try{
+        const fr=faceDet.detectForVideo(video,Math.round(now));
+        faces=(fr.detections||[]).map(d=>(d.keypoints||[]).map(mapLm));
+      }catch(e){}
+    }
+    drawMask(now);
   }
   if(mode)drawCorners();
   if(playing){
@@ -418,6 +532,7 @@ function frame(now){
     const want=Math.min(9,3+Math.floor((ROUND-timeLeft)/9));
     if(bugs.length<want&&Math.random()<.04)spawnBug(Math.random()<.12);
     for(const b of bugs)bugTick(b,dt,now);
+  booms=booms.filter(x=>{x.t+=dt/520;return x.t<1;});
     bugs=bugs.filter(b=>!b.dead);
     /* tiếng vo ve to dần theo số muỗi */
     if(buzzGain){
@@ -431,6 +546,7 @@ function frame(now){
   for(const w of webs)drawWeb(w);
   splats=splats.filter(s=>{s.t+=dt/900;return s.t<1;});
   for(const s of splats)drawSplat(s);
+  for(const x of booms)drawBoom(x);
   for(const k in hands)drawHand(hands[k],now);
   particles=particles.filter(p=>p.life>0);
   for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.16;p.life-=.03;
@@ -453,7 +569,7 @@ function gameOver(){
   $("best").textContent=best?("Kỷ lục trên máy này: "+best+" điểm"):"";
 }
 function resetGame(){
-  bugs=[];webs=[];splats=[];particles=[];
+  bugs=[];webs=[];splats=[];booms=[];particles=[];
   score=0;kills=0;shots=0;combo=0;bestCombo=0;
   endT=performance.now()+ROUND*1000;timeLeft=ROUND;
   $("score").textContent="0";$("time-num").textContent=ROUND;$("time-fill").style.width="100%";
@@ -489,6 +605,13 @@ $("b-cam").onclick=async()=>{
     const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2});
     try{landmarker=await HandLandmarker.createFromOptions(files,opt("GPU"));}
     catch(_){landmarker=await HandLandmarker.createFromOptions(files,opt("CPU"));}
+    /* mặt nạ: không có cũng chơi được bình thường */
+    try{
+      const {FaceDetector}=await import(base+"/vision_bundle.mjs");
+      const fopt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",delegate:d},runningMode:"VIDEO"});
+      try{faceDet=await FaceDetector.createFromOptions(files,fopt("GPU"));}
+      catch(_){faceDet=await FaceDetector.createFromOptions(files,fopt("CPU"));}
+    }catch(e){console.warn("khong tai duoc mat na",e);}
   }catch(e){
     console.error(e);showErr("Không tải được bộ nhận diện bàn tay. Máy cần có mạng Internet. Kiểm tra mạng rồi thử lại.");return;
   }
