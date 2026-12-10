@@ -68,7 +68,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 <video id="cam" playsinline muted></video>
 
 <div id="hud" hidden>
-  <a class="btn small" href="./">⌂</a>
+  <span style="display:flex;gap:8px"><a class="btn small" href="./">⌂</a><button class="btn small" id="b-sword" hidden>⚔️ Kiếm: Bật</button></span>
   <span class="pill" id="hearts">♥♥♥</span>
   <span class="pill" id="score">0</span>
 </div>
@@ -81,9 +81,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <h1>⚔️ Kiếm Ánh Sáng</h1>
     <p>Chém quái vật mang từ tiếng Anh, đừng cho chúng chạm viên ngọc của bé!</p>
     <ul class="steps">
-      <li><span class="n">🖐️</span><span><b>Xòe bàn tay 2 lần liên tiếp</b> để rút kiếm ra (làm lại lần nữa để cất kiếm).</span></li>
+      <li><span class="n">✊</span><span><b>Nắm tay như cầm kiếm</b> — kiếm tự hiện ra và dính chặt vào tay.</span></li>
       <li><span class="n">⚔️</span><span>Vung tay — kiếm chém theo. Chạm quái là quái nổ, máy đọc to từ tiếng Anh.</span></li>
-      <li><span class="n">✊</span><span><b>Nắm đấm</b> hướng về quái để bắn tơ dính quái ở xa.</span></li>
+      <li><span class="n">🤟</span><span><b>Ký hiệu Người Nhện</b> (gập ngón giữa + ngón đeo nhẫn) để bắn tơ dính quái ở xa.</span></li>
       <li><span class="n">🛡️</span><span>Quái bay từ xa lại gần, to dần lên — đừng để nó bay tới sát con nhé! Có 3 tim.</span></li>
     </ul>
     <button class="btn main" id="b-cam">Bật camera và chơi</button>
@@ -169,7 +169,7 @@ swordImg.src="sword.png";
    con vật ở giữa) cạnh file này — game tự trộn các con đã có vào đàn quái */
 const MIMG=[];
 /* quái có sẵn: ảnh khủng long trong kho */
-for(const f of ["dino.png"]){const im=new Image();im.onload=()=>MIMG.push(im);im.src=f;}
+for(const f of ["dino.png","56fe57b3-image.png"]){const im=new Image();im.onload=()=>MIMG.push(im);im.src=f;}
 for(let i=1;i<=8;i++){const im=new Image();im.onload=()=>MIMG.push(im);im.src="quai"+i+".png";}
 
 function resize(){
@@ -260,55 +260,75 @@ function mapLm(l){
   const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2;
   return {x:ox+(mirror?1-l.x:l.x)*vw*s,y:oy+l.y*vh*s};
 }
+/* Kiếm khoá cứng: luôn bật, mỗi bàn tay một thanh, không cất ngang khi đang vung */
+let swordOn=true,handSeq=0;
 function processHands(res,now){
-  const seen={},count={};
-  (res.landmarks||[]).forEach((lms,i)=>{
-    const label=(res.handedness&&res.handedness[i]&&res.handedness[i][0]&&res.handedness[i][0].categoryName)||"H";
-    count[label]=(count[label]||0)+1;
-    const key=label+count[label];seen[key]=true;
-    let h=hands[key];
-    const raw=lms.map(mapLm);
-    if(!h||now-h.t>400)h=hands[key]={pts:raw,prevTip:null,open:false,fist:false,opens:[],sword:false,webT:0,t:now};
-    else h.pts=raw.map((p,j)=>({x:h.pts[j].x+(p.x-h.pts[j].x)*.6,y:h.pts[j].y+(p.y-h.pts[j].y)*.6}));
-    h.t=now;
-    const P=h.pts,size=dist(P[0],P[9])||1;
-    /* xòe / nắm */
-    const ext=[[8,6],[12,10],[16,14],[20,18]].map(([t,q])=>dist(P[t],P[0])>dist(P[q],P[0])*1.1);
-    const nExt=ext.filter(Boolean).length;
-    const open=nExt===4&&dist(P[4],P[8])/size>.5;
-    const fist=nExt<=1;
-    /* xòe 2 lần => bật/tắt kiếm */
-    if(open&&!h.open){
-      h.opens.push(now);h.opens=h.opens.filter(t=>now-t<1300);
-      if(h.opens.length>=2){h.sword=!h.sword;h.opens=[];sndSword();toast(h.sword?"Đã rút kiếm! Vung tay để chém.":"Đã cất kiếm.");}
-    }
-    /* nắm đấm => bắn tơ */
-    if(fist&&!h.fist&&!h.sword&&now-h.webT>800&&playing){
-      h.webT=now;
+  const det=(res.landmarks||[]).map(l=>l.map(mapLm));
+  const used=new Set();
+  /* ghép tay mới phát hiện với tay đang theo dõi: gần vị trí dự đoán nhất được ghép trước.
+     Chỉ có 1 tay thì luôn là bàn tay cũ, dù vung nhanh tới đâu */
+  const tracks=Object.values(hands),pairs=[];
+  det.forEach((raw,i)=>tracks.forEach(t=>{
+    const lead=Math.min(now-t.t,120);
+    pairs.push({i,t,d:Math.hypot(t.pts[0].x+t.vx*lead-raw[0].x,t.pts[0].y+t.vy*lead-raw[0].y)});
+  }));
+  pairs.sort((a,b)=>a.d-b.d);
+  const match=new Map(),lim=Math.min(W,H)*.6;
+  for(const p of pairs){if(match.has(p.i)||used.has(p.t))continue;
+    if(p.d<lim||(det.length===1&&tracks.length===1)){match.set(p.i,p.t);used.add(p.t);}}
+  det.forEach((raw,i)=>{
+    const size=dist(raw[0],raw[9])||1;
+    let t=match.get(i);
+    if(!t){t={id:++handSeq,pts:raw,t:now,vx:0,vy:0,sign:false,webT:0,trail:[],sw:null,lastSword:null};hands[t.id]=t;}
+    used.add(t);
+    const dt=Math.max(8,now-t.t),o0={x:t.pts[0].x,y:t.pts[0].y};
+    /* vung nhanh thì bám sát gần như tức thì, để yên thì làm mượt cho khỏi rung */
+    const k=Math.min(.96,.5+dist(o0,raw[0])/size*.9);
+    t.pts=raw.map((p,j)=>({x:t.pts[j].x+(p.x-t.pts[j].x)*k,y:t.pts[j].y+(p.y-t.pts[j].y)*k}));
+    t.vx=t.vx*.4+((t.pts[0].x-o0.x)/dt)*.6;t.vy=t.vy*.4+((t.pts[0].y-o0.y)/dt)*.6;
+    t.t=now;t.lost=false;
+    const P=t.pts;
+    /* ký hiệu Người Nhện: gập ngón giữa + ngón đeo nhẫn => bắn tơ */
+    const fold=dist(P[12],P[0])<dist(P[10],P[0])*1.08&&dist(P[16],P[0])<dist(P[14],P[0])*1.08;
+    const ext=dist(P[8],P[0])>dist(P[6],P[0])*1.12&&dist(P[20],P[0])>dist(P[18],P[0])*1.02;
+    const sign=fold&&ext;
+    if(sign&&!t.sign&&now-t.webT>500&&playing){
+      t.webT=now;
       const palm={x:(P[0].x+P[9].x)/2,y:(P[0].y+P[9].y)/2};
-      let dir={x:P[9].x-P[0].x,y:P[9].y-P[0].y};
-      let near=null,nd=1e9;
-      for(const m of monsters)if(!m.wrapped){const d=dist(palm,m);if(d<nd){nd=d;near=m;}}
+      let dir={x:P[8].x-palm.x,y:P[8].y-palm.y},near=null,nd=1e9;
+      for(const m of monsters)if(!m.wrapped&&!m.dead){const d=dist(palm,m);if(d<nd){nd=d;near=m;}}
       if(near)dir={x:near.x-palm.x,y:near.y-palm.y};
       shootWeb(palm,dir);
     }
-    h.open=open;h.fist=fist;
-    /* kiếm chém: làm mượt vị trí + hướng để kiếm bám tay, không giật */
-    if(h.sword){
-      const raw=swordLine(h);
-      let s=h.sw;
-      if(!s)s=h.sw={a:{x:raw.a.x,y:raw.a.y},ux:raw.ux,uy:raw.uy,size:raw.size};
-      s.a.x+=(raw.a.x-s.a.x)*.5;s.a.y+=(raw.a.y-s.a.y)*.5;
-      s.ux+=(raw.ux-s.ux)*.35;s.uy+=(raw.uy-s.uy)*.35;
-      const L0=Math.hypot(s.ux,s.uy)||1;s.ux/=L0;s.uy/=L0;
-      s.size+=(raw.size-s.size)*.3;
-      s.b={x:s.a.x+s.ux*s.size*2.6,y:s.a.y+s.uy*s.size*2.6};
-      if(playing)for(const m of monsters)if(!m.dead&&!m.wrapped&&segCircle(s.a,s.b,m,m.r))killMonster(m,"sword");
-      h.lastSword=s;
-      h.trail=h.trail||[];h.trail.push({x:s.b.x,y:s.b.y});if(h.trail.length>9)h.trail.shift();
-    } else {h.lastSword=null;h.trail=null;h.sw=null;}
+    t.sign=sign;
+    if(swordOn)updateSword(t,now,dt<120);
   });
-  for(const k in hands)if(!seen[k]&&now-hands[k].t>400)delete hands[k];
+  /* tay mất dấu tạm thời (vung nhanh bị nhòe): vẫn giữ kiếm 0,8 giây, trôi theo đà tay */
+  for(const k in hands){const t=hands[k];if(!used.has(t))t.lost=true;if(now-t.t>800)delete hands[k];}
+}
+function updateSword(t,now,fresh){
+  const raw=swordLine(t);
+  let s=t.sw;
+  if(!s)s=t.sw={a:{x:raw.a.x,y:raw.a.y},ux:raw.ux,uy:raw.uy,size:raw.size,b:null};
+  const pa={x:s.a.x,y:s.a.y},pb=s.b&&fresh?{x:s.b.x,y:s.b.y}:null;
+  const mv=dist(s.a,raw.a)/raw.size;
+  const k=Math.min(.96,.55+mv*.8),kd=Math.min(.9,.45+mv*.6);
+  s.a.x+=(raw.a.x-s.a.x)*k;s.a.y+=(raw.a.y-s.a.y)*k;
+  s.ux+=(raw.ux-s.ux)*kd;s.uy+=(raw.uy-s.uy)*kd;
+  const L0=Math.hypot(s.ux,s.uy)||1;s.ux/=L0;s.uy/=L0;
+  s.size+=(raw.size-s.size)*.3;
+  s.b={x:s.a.x+s.ux*s.size*2.6,y:s.a.y+s.uy*s.size*2.6};
+  if(playing){
+    /* quét cả vệt chém giữa 2 khung hình: vung thật nhanh vẫn trúng quái */
+    const n=pb?6:1;
+    for(let i=1;i<=n;i++){
+      const f=pb?i/n:1,a={x:pa.x+(s.a.x-pa.x)*f,y:pa.y+(s.a.y-pa.y)*f};
+      const b=pb?{x:pb.x+(s.b.x-pb.x)*f,y:pb.y+(s.b.y-pb.y)*f}:s.b;
+      for(const m of monsters)if(!m.dead&&!m.wrapped&&segCircle(a,b,m,m.r))killMonster(m,"sword");
+    }
+  }
+  t.lastSword=s;
+  t.trail.push({x:s.b.x,y:s.b.y});if(t.trail.length>9)t.trail.shift();
 }
 
 /* ============ Chuột / chạm ============ */
@@ -502,10 +522,22 @@ function frame(now){
   }
   /* bàn tay + kiếm */
   for(const k in hands){
-    const h=hands[k],P=h.pts;
-    ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=3;ctx.lineCap="round";
-    [[0,1,2,3,4],[0,5,6,7,8],[9,10,11,12],[13,14,15,16],[0,17,18,19,20],[5,9,13,17]].forEach(ch=>{ctx.beginPath();ch.forEach((j,i)=>i?ctx.lineTo(P[j].x,P[j].y):ctx.moveTo(P[j].x,P[j].y));ctx.stroke();});
-    if(h.lastSword)drawSword(h.lastSword,now,h.trail);
+    const h=hands[k],P=h.pts,age=now-h.t;
+    if(!h.lost){
+      ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=3;ctx.lineCap="round";
+      [[0,1,2,3,4],[0,5,6,7,8],[9,10,11,12],[13,14,15,16],[0,17,18,19,20],[5,9,13,17]].forEach(ch=>{ctx.beginPath();ch.forEach((j,i)=>i?ctx.lineTo(P[j].x,P[j].y):ctx.moveTo(P[j].x,P[j].y));ctx.stroke();});
+    }
+    if(h.lastSword){
+      let s=h.lastSword;
+      if(h.lost||age>20){
+        /* đoán trước vị trí giữa 2 lần nhận diện / khi tay bị nhòe */
+        const lead=Math.min(age,h.lost?160:60)*.7,ox=h.vx*lead,oy=h.vy*lead;
+        s={a:{x:s.a.x+ox,y:s.a.y+oy},b:{x:s.b.x+ox,y:s.b.y+oy},ux:s.ux,uy:s.uy,size:s.size};
+      }
+      ctx.globalAlpha=age>550?Math.max(0,1-(age-550)/250):1;
+      drawSword(s,now,h.trail);
+      ctx.globalAlpha=1;
+    }
   }
   /* tia sáng */
   particles=particles.filter(p=>p.life>0);
@@ -534,8 +566,13 @@ function toast(t){
 function enter(m){
   mode=m;$("start").hidden=true;$("hud").hidden=false;resetGame();
   if(m==="touch")toast("Quẹt ngón tay qua quái để chém. Chạm nhanh 2 lần để bắn tơ.");
-  else toast("Xòe bàn tay 2 lần để rút kiếm!");
+  else {toast("Nắm tay lại như cầm kiếm rồi vung lên!");$("b-sword").hidden=false;}
 }
+$("b-sword").onclick=()=>{
+  swordOn=!swordOn;$("b-sword").textContent="⚔️ Kiếm: "+(swordOn?"Bật":"Tắt");
+  if(!swordOn)for(const k in hands){hands[k].lastSword=null;hands[k].sw=null;hands[k].trail=[];}
+  sndSword();
+};
 function showErr(msg){const e=$("err");e.textContent=msg;e.hidden=false;$("b-cam").disabled=false;$("b-cam").textContent="Thử bật camera lại";}
 $("b-again").onclick=()=>{initAudio();resetGame();};
 $("b-touch").onclick=()=>{initAudio();enter("touch");};
@@ -558,7 +595,7 @@ $("b-cam").onclick=async()=>{
     const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
     const {FilesetResolver,HandLandmarker}=await import(base+"/vision_bundle.mjs");
     const files=await FilesetResolver.forVisionTasks(base+"/wasm");
-    const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2});
+    const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.4,minHandPresenceConfidence:.3,minTrackingConfidence:.3});
     try{landmarker=await HandLandmarker.createFromOptions(files,opt("GPU"));}
     catch(_){landmarker=await HandLandmarker.createFromOptions(files,opt("CPU"));}
   }catch(e){

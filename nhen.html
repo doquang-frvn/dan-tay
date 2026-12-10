@@ -79,7 +79,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start">
     <a class="btn small glass" href="./" style="padding:9px 14px">⌂</a>
     <div class="glass" id="time-box"><span class="lab">Thời gian</span><div id="time-num">60</div><div id="time-bar"><div id="time-fill"></div></div></div>
-    <button class="btn small glass" id="b-mask" hidden>🎭 60%</button>
+    <button class="btn small glass" id="b-mask" hidden>🎭 35%</button>
   </div>
   <div class="glass" id="score-box"><span class="lab">Điểm</span><div id="score">0</div></div>
 </div>
@@ -176,7 +176,7 @@ let bugs=[],webs=[],splats=[],booms=[],particles=[];
 let landmarker=null,faceDet=null,faceLm=null,faceTracks=[],faceTick=0,faceCost=0,faceSlow=false,lastFaceTime=-1,mirror=true,lastVideoTime=-1;
 /* độ đậm mặt nạ: nhìn xuyên thấy mặt người, chỉnh được bằng nút 🎭 */
 const MASK_STEPS=[.35,.6,.85,1];
-let maskAlpha=.6;try{const v=+localStorage.getItem("nhen_mask");if(v>0&&v<=1)maskAlpha=v;}catch(e){}
+let maskAlpha=.35;try{const v=+localStorage.getItem("nhen_mask2");if(v>0&&v<=1)maskAlpha=v;}catch(e){}
 const hands={};
 let comboT=0;
 
@@ -643,7 +643,7 @@ function updateMaskBtn(){$("b-mask").textContent="🎭 "+Math.round(maskAlpha*10
 $("b-mask").onclick=()=>{
   const i=MASK_STEPS.findIndex(v=>Math.abs(v-maskAlpha)<.01);
   maskAlpha=MASK_STEPS[(i+1)%MASK_STEPS.length];updateMaskBtn();
-  try{localStorage.setItem("nhen_mask",maskAlpha);}catch(e){}
+  try{localStorage.setItem("nhen_mask2",maskAlpha);}catch(e){}
   toast("Độ đậm mặt nạ: "+Math.round(maskAlpha*100)+"%");
 };
 function enter(m){
