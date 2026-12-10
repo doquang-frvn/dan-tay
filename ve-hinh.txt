@@ -1,0 +1,148 @@
+========================================================
+   DANH SÁCH HÌNH CẦN VẼ CHO SÂN CHƠI VẬN ĐỘNG
+   https://doquang-frvn.github.io/dan-tay/
+========================================================
+
+CÁCH DÙNG
+1. Mở ChatGPT, dán "TIN NHẮN MỞ ĐẦU" bên dưới trước.
+2. Rồi dán từng prompt một, mỗi prompt ra một ảnh.
+3. Tải ảnh về, ĐỔI ĐÚNG TÊN FILE ghi kèm (chữ thường, không dấu).
+4. Vào https://github.com/doquang-frvn/dan-tay
+   bấm Add file > Upload files > kéo thả > Commit changes.
+5. Chờ 1-2 phút, tải lại game là thấy hình mới.
+
+Vẽ được bao nhiêu up bấy nhiêu. Thiếu file nào thì game
+vẫn dùng hình vẽ sẵn của file đó, không bị lỗi.
+
+
+--------------------------------------------------------
+TIN NHẮN MỞ ĐẦU (dán trước tiên)
+--------------------------------------------------------
+I need a set of 2D cartoon game assets for a children's game.
+I will list them one by one - draw each as a SEPARATE image.
+Keep ONE consistent style across all of them: flat vector
+cartoon, bright saturated colors, thick dark outlines, simple
+shading, friendly and cute, readable at small size.
+Every image must have a FULLY TRANSPARENT background, no drop
+shadow on the ground, no text, no frame, no border, one single
+object centered with a small margin. Output PNG with alpha
+transparency. Confirm you understand, then wait for my list.
+
+
+========================================================
+A. TRÒ NGƯỜI NHỆN BẮT MUỖI  (7 hình)
+========================================================
+
+--- 1 --- lưu tên: mask.png
+An ORIGINAL spider-themed superhero mask (not from any existing
+comic or movie), front view, covering the whole head, deep indigo
+blue fabric with glowing cyan web lines radiating from the center,
+two large teardrop-shaped white lenses with thick dark outlines,
+slight shine on the lenses, symmetrical, head seen straight on,
+portrait ratio 4:5
+
+--- 2 --- lưu tên: to_ban.png
+A ball of white spider silk flying through the air, wispy strands
+trailing BEHIND it pointing DOWNWARD in the image, glossy white
+and pale blue, motion streaks, square image
+
+--- 3 --- lưu tên: to_bat.png
+A mosquito completely wrapped in a white spider silk cocoon, only
+the wings and legs poking out, silk wound in crisscross bands,
+struggling pose, square image
+
+--- 4 --- lưu tên: mang_nhen.png
+A classic round spider web, eight radiating spokes with spiral
+threads, slightly uneven and hand-spun looking, white silk with a
+faint blue glow, seen straight from the front, square image
+
+--- 5 --- lưu tên: muoi.png
+A cute cartoon mosquito flying, side view facing LEFT, translucent
+wings spread and blurred from fast flapping, long thin proboscis,
+six thin legs, big friendly eyes, grey-purple body, square image
+
+--- 6 --- lưu tên: muoi_chet.png
+The same cute cartoon mosquito but knocked out: lying on its back,
+all six legs curled up in the air, wings limp, eyes drawn as two
+X marks, tongue sticking out, funny not scary, square image
+
+--- 7 --- lưu tên: no.png
+A comic book style explosion burst, starburst shape with jagged
+spikes, white hot center fading to golden yellow then orange at
+the edges, small sparks flying outward, square image
+
+
+========================================================
+B. TRÒ KIẾM ÁNH SÁNG  (1 kiếm + tối đa 8 quái)
+========================================================
+
+--- 8 --- lưu tên: sword.png
+A glowing energy sword, strictly vertical, blade pointing straight
+UP, short metal handle occupying only the bottom quarter of the
+image, rounded cyan-white plasma blade with a soft outer glow and
+tiny electric arcs, tall image ratio 1:4
+
+--- 9 --- lưu tên: quai1.png
+A cute cartoon robot monster, full body, facing forward, floating,
+square image
+
+--- 10 --- lưu tên: quai2.png
+A cute cartoon baby dragon monster, full body, facing forward,
+small wings spread, square image
+
+--- 11 --- lưu tên: quai3.png
+A cute cartoon ghost monster, full body, facing forward, wavy
+bottom edge, square image
+
+--- 12 --- lưu tên: quai4.png
+A cute cartoon T-rex monster, full body, facing forward, tiny arms,
+square image
+
+--- 13 --- lưu tên: quai5.png
+A cute cartoon spider monster, full body, facing forward, eight
+legs, square image
+
+--- 14 --- lưu tên: quai6.png
+A cute cartoon alien slime monster, full body, facing forward,
+square image
+
+(còn quai7.png và quai8.png nếu anh muốn vẽ thêm)
+
+
+========================================================
+C. TRÒ VƯỢT CHƯỚNG NGẠI  (7 hình)
+========================================================
+LƯU Ý: nhân vật phải vẽ NHÌN TỪ PHÍA SAU LƯNG, vì trong
+game bé chạy xa khỏi màn hình.
+
+--- 15 --- lưu tên: nhanvat.png
+A cartoon kid running, SEEN FROM BEHIND (back view, running away
+from the viewer), full body, green shirt, blue shorts, small
+backpack, legs mid-stride, tall image ratio 2:3
+
+--- 16 --- lưu tên: nhanvat_cui.png
+The same cartoon kid SEEN FROM BEHIND, crouching down low with
+head tucked and knees bent, wide image ratio 4:3
+
+--- 17 --- lưu tên: nhanvat_nhay.png
+The same cartoon kid SEEN FROM BEHIND, jumping up with both legs
+tucked and arms raised, tall image ratio 2:3
+
+--- 18 --- lưu tên: vat_cui.png
+A long horizontal warning barrier bar, orange with black diagonal
+hazard stripes, metal end caps, seen straight from the front, very
+wide image ratio 5:1
+
+--- 19 --- lưu tên: vat_nhay.png
+A long horizontal hurdle fence of wood and metal, blue and white,
+seen straight from the front, very wide image ratio 4:1
+
+--- 20 --- lưu tên: vat_tuong.png
+A tall stone brick wall block, red and grey bricks, seen straight
+from the front, tall image ratio 1:2
+
+--- 21 --- lưu tên: nen.png
+A colorful cartoon landscape horizon seen from a running track:
+distant rolling hills, clouds and a sunset sky, very wide image
+ratio 3:1. For THIS one the background may be opaque, no
+transparency needed.
