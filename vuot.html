@@ -111,6 +111,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       <div id="spd-bar"><div id="spd-fill"></div></div>
       <div id="spd-ctl"><button id="spd-down" aria-label="Chậm lại">−</button><button id="spd-up" aria-label="Tăng tốc">⚡</button></div>
     </div>
+    <button class="btn small glass" id="b-swap" hidden>👤 Đổi người chơi</button>
   </div>
   <div id="right-hud">
     <div class="glass" id="score-box"><span class="lab">Điểm</span><div id="score">0</div></div>
@@ -222,7 +223,7 @@ let obstacles=[],particles=[],sparks=[],stars=[],lastSpawn=0,bannerT=0,flash=0,b
 let roadOffset=0,lastT=0;
 let word=null,got=0;
 let pose=null,mirror=true,lastVideoTime=-1,lm=null;
-let base=null,calibrating=false,calibSamples=[];
+let cal=null,calibrating=false,calibSamples=[],track=null,people=0;
 let lane=1,duck=false,jump=false,laneX2=1;
 let kLane=1,kDuck=false,kJumpT=0,duckHold=0;
 
@@ -331,29 +332,66 @@ function mapLm(l){
   const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2;
   return {x:ox+(mirror?1-l.x:l.x)*vw*s,y:oy+l.y*vh*s,v:l.visibility===undefined?1:l.visibility};
 }
+function bodyOf(p){
+  const sh={x:(p[11].x+p[12].x)/2,y:(p[11].y+p[12].y)/2};
+  const hip={x:(p[23].x+p[24].x)/2,y:(p[23].y+p[24].y)/2};
+  const vis=(p[11].v+p[12].v+p[23].v+p[24].v+p[0].v)/5;
+  return {sh,hip,vis,torso:Math.max(10,Math.hypot(sh.x-hip.x,sh.y-hip.y))};
+}
+/* Chỉ bám đúng 1 người: ưu tiên người đang bám, mất dấu thì lấy người to nhất (đứng gần camera nhất) */
+function pickPose(all,now){
+  let best=null,bestSc=-1;
+  for(const p of all){
+    const b=bodyOf(p);
+    if(b.vis<.35)continue;
+    let sc=b.torso;
+    if(track&&now-track.t<1200){
+      const d=Math.hypot(b.hip.x-track.hip.x,b.hip.y-track.hip.y);
+      sc=d<Math.max(W,H)*.22?1e6-d:b.torso*.15;
+    }
+    if(sc>bestSc){bestSc=sc;best={p,b};}
+  }
+  return best;
+}
 function processPose(res,now){
-  if(!res.landmarks||!res.landmarks[0]){lm=null;return;}
-  const raw=res.landmarks[0].map(mapLm);
-  if(!lm)lm=raw;
-  else lm=raw.map((p,i)=>({x:lm[i].x+(p.x-lm[i].x)*.5,y:lm[i].y+(p.y-lm[i].y)*.5,v:p.v}));
-  const nose=lm[0],sh={x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2},hip={x:(lm[23].x+lm[24].x)/2,y:(lm[23].y+lm[24].y)/2};
+  const all=(res.landmarks||[]).map(ls=>ls.map(mapLm));
+  people=all.length;
+  const t=pickPose(all,now);
+  if(!t){ if(track&&now-track.t>1500){track=null;lm=null;} return; }
+  /* nếu buộc phải đổi sang người khác thì đặt lại mốc ngay, không trượt dần */
+  const swapped=track&&Math.hypot(t.b.hip.x-track.hip.x,t.b.hip.y-track.hip.y)>Math.max(W,H)*.25;
+  track={hip:t.b.hip,t:now};
+  if(!lm||swapped)lm=t.p;
+  else lm=t.p.map((q,i)=>({x:lm[i].x+(q.x-lm[i].x)*.55,y:lm[i].y+(q.y-lm[i].y)*.55,v:q.v}));
+  const nose=lm[0],b=bodyOf(lm);
   if(calibrating){
-    if(nose.v>.5&&lm[23].v>.3){
-      calibSamples.push({n:nose.y,h:hip.y});
-      $("calib-count").textContent=Math.max(1,3-Math.floor(calibSamples.length/25))+"…";
-      if(calibSamples.length>=70){
-        const n=calibSamples.reduce((a,b)=>a+b.n,0)/calibSamples.length;
-        const h=calibSamples.reduce((a,b)=>a+b.h,0)/calibSamples.length;
-        base={nose:n,hip:h};calibrating=false;$("calib").hidden=true;
-        resetGame();toast("Bắt đầu! Né cho khéo nhé.");
+    if(b.vis>.5){
+      calibSamples.push({n:nose.y,h:b.hip.y,t:b.torso});
+      $("calib-count").textContent=Math.max(1,3-Math.floor(calibSamples.length/22))+"…";
+      if(calibSamples.length>=66){
+        const avg=k=>calibSamples.reduce((a,c)=>a+c[k],0)/calibSamples.length;
+        cal={nose:avg("n"),hip:avg("h"),torso:avg("t")};
+        calibrating=false;$("calib").hidden=true;
+        resetGame();toast(people>1?"Đã khóa người đứng gần nhất làm người chơi.":"Bắt đầu! Né cho khéo nhé.");
       }
     } else {$("calib-msg").textContent="Chưa thấy đủ người — lùi ra xa thêm chút nữa nhé.";calibSamples=[];}
     return;
   }
-  if(!base)return;
-  duck=nose.y>base.nose+H*.13;
-  jump=hip.y<base.hip-H*.055;
-  lane=sh.x<W*.38?0:sh.x>W*.62?2:1;
+  if(!cal)return;
+  if(swapped)cal={nose:nose.y,hip:b.hip.y,torso:b.torso};
+  /* đo động tác theo tỉ lệ thân người: đứng gần hay xa đều nhận đúng */
+  const T=b.torso;
+  duck=(nose.y-cal.nose)>T*.60;
+  jump=(cal.hip-b.hip.y)>T*.26;
+  /* mốc tự chỉnh chậm khi đứng yên, để bé xê dịch tới lui vẫn chạy đúng */
+  if(!duck&&!jump){
+    cal.nose+=(nose.y-cal.nose)*.015;
+    cal.hip+=(b.hip.y-cal.hip)*.015;
+    cal.torso+=(T-cal.torso)*.02;
+  }
+  /* làn: có vùng đệm để không nhảy qua lại liên tục */
+  const px=b.sh.x/W;
+  if(px<.34)lane=0;else if(px>.66)lane=2;else if(px>.42&&px<.58)lane=1;
 }
 
 /* ============ Điều khiển nút / phím ============ */
@@ -371,6 +409,10 @@ $("t-right").onclick=()=>{kLane=Math.min(2,kLane+1);};
 $("t-jump").onclick=kJump;
 $("t-duck").onclick=()=>{duckHold=performance.now();};
 $("spd-up").onclick=()=>{initAudio();speed=Math.min(3.2,+(speed+.2).toFixed(2));boost=1;sndSpeed();updateSpeedHud();toast("Tăng tốc! "+speed.toFixed(1)+"x");};
+$("b-swap").onclick=()=>{
+  track=null;lm=null;cal=null;calibSamples=[];calibrating=true;playing=false;
+  $("calib").hidden=false;$("calib-msg").textContent="Người chơi mới đứng vào giữa khung hình, các bạn khác lùi ra sau nhé…";
+};
 $("spd-down").onclick=()=>{initAudio();speed=Math.max(.6,+(speed-.2).toFixed(2));updateSpeedHud();toast("Chậm lại "+speed.toFixed(1)+"x");};
 
 /* ============ Vẽ: đường hầm tốc độ ============ */
@@ -584,13 +626,23 @@ function frame(now){
   } else $("cue").hidden=true;
   const os=[...obstacles].sort((a,b)=>b.z-a.z);
   for(const o of os)if(o.z>.04)drawObstacle(o);
-  if(mode&&(playing||base))drawPlayer(now);
+  if(mode&&(playing||cal))drawPlayer(now);
   /* dáng người thật */
   if(lm&&mode==="cam"){
     ctx.strokeStyle="rgba(48,224,160,.5)";ctx.lineWidth=4;ctx.lineCap="round";
     const B=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
     for(const [a,b] of B){if(lm[a].v>.3&&lm[b].v>.3){ctx.beginPath();ctx.moveTo(lm[a].x,lm[a].y);ctx.lineTo(lm[b].x,lm[b].y);ctx.stroke();}}
     if(lm[0].v>.3){ctx.fillStyle="rgba(48,224,160,.6)";ctx.beginPath();ctx.arc(lm[0].x,lm[0].y,12,0,7);ctx.fill();}
+    /* vòng khóa: cho biết đang bám ai khi có nhiều người trong khung */
+    const bb=bodyOf(lm),rr=bb.torso*1.5;
+    ctx.strokeStyle="rgba(48,224,160,.9)";ctx.lineWidth=4;ctx.setLineDash([14,10]);
+    ctx.lineDashOffset=-now/40;
+    ctx.beginPath();ctx.ellipse(bb.hip.x,(bb.sh.y+bb.hip.y)/2,rr*.7,rr,0,0,7);ctx.stroke();
+    ctx.setLineDash([]);
+    if(people>1){
+      ctx.fillStyle="rgba(48,224,160,.95)";ctx.font="800 15px 'Baloo 2',sans-serif";ctx.textAlign="center";
+      ctx.fillText("ĐANG BÁM",bb.sh.x,bb.sh.y-rr*.85);
+    }
   }
   /* tia sáng */
   particles=particles.filter(p=>p.life>0);
@@ -615,7 +667,7 @@ function toast(t){
 function showErr(msg){const e=$("err");e.textContent=msg;e.hidden=false;$("b-cam").disabled=false;$("b-cam").textContent="Thử bật camera lại";}
 $("b-again").onclick=()=>{
   initAudio();
-  if(mode==="cam"){$("over").hidden=true;$("calib").hidden=false;$("calib-msg").textContent="Đứng thẳng, nhìn vào camera, giữ yên một chút…";calibSamples=[];base=null;calibrating=true;}
+  if(mode==="cam"){$("over").hidden=true;$("calib").hidden=false;$("calib-msg").textContent="Đứng thẳng, nhìn vào camera, giữ yên một chút…";calibSamples=[];cal=null;track=null;calibrating=true;}
   else resetGame();
 };
 $("b-touch").onclick=()=>{initAudio();mode="touch";$("start").hidden=true;$("hud").hidden=false;resetGame();toast("Dùng 4 nút dưới màn hình hoặc phím mũi tên.");};
@@ -638,13 +690,13 @@ $("b-cam").onclick=async()=>{
     const base2="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
     const {FilesetResolver,PoseLandmarker}=await import(base2+"/vision_bundle.mjs");
     const files=await FilesetResolver.forVisionTasks(base2+"/wasm");
-    const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",delegate:d},runningMode:"VIDEO",numPoses:1});
+    const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",delegate:d},runningMode:"VIDEO",numPoses:3});
     try{pose=await PoseLandmarker.createFromOptions(files,opt("GPU"));}
     catch(_){pose=await PoseLandmarker.createFromOptions(files,opt("CPU"));}
   }catch(e){
     console.error(e);showErr("Không tải được bộ nhận diện dáng người. Máy cần có mạng Internet. Kiểm tra mạng rồi thử lại.");return;
   }
-  mode="cam";$("start").hidden=true;$("hud").hidden=false;
+  mode="cam";$("start").hidden=true;$("hud").hidden=false;$("b-swap").hidden=false;
   $("calib").hidden=false;calibrating=true;calibSamples=[];
 };
 requestAnimationFrame(frame);
