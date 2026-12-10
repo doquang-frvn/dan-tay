@@ -34,12 +34,18 @@ A. TRÒ NGƯỜI NHỆN BẮT MUỖI  (7 hình)
 ========================================================
 
 --- 1 --- lưu tên: mask.png
-An ORIGINAL spider-themed superhero mask (not from any existing
-comic or movie), front view, covering the whole head, deep indigo
-blue fabric with glowing cyan web lines radiating from the center,
-two large teardrop-shaped white lenses with thick dark outlines,
-slight shine on the lenses, symmetrical, head seen straight on,
-portrait ratio 4:5
+An ORIGINAL spider-themed superhero full-head mask (not from any
+existing comic or movie), straight-on FRONT view, perfectly
+symmetrical. The mask COMPLETELY COVERS THE WHOLE HEAD, from the
+top of the skull down to below the chin - no skin, no face, no
+mouth, no neck and no shoulders visible anywhere. Head silhouette
+with a rounded crown and a slightly narrower chin. Deep indigo
+blue fabric with soft fabric shading, thin glowing cyan web lines
+woven into the fabric, two very large teardrop-shaped white lenses
+with thick dark outlines and a glossy highlight.
+IMPORTANT: the mask must FILL the entire image from edge to edge
+with almost no empty margin around it.
+Transparent background, portrait ratio 4:5
 
 --- 2 --- lưu tên: to_ban.png
 A ball of white spider silk flying through the air, wispy strands
