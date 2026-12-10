@@ -79,6 +79,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start">
     <a class="btn small glass" href="./" style="padding:9px 14px">⌂</a>
     <div class="glass" id="time-box"><span class="lab">Thời gian</span><div id="time-num">60</div><div id="time-bar"><div id="time-fill"></div></div></div>
+    <button class="btn small glass" id="b-mask" hidden>🎭 60%</button>
   </div>
   <div class="glass" id="score-box"><span class="lab">Điểm</span><div id="score">0</div></div>
 </div>
@@ -172,7 +173,10 @@ let mode=null,playing=false,score=0,kills=0,shots=0,combo=0,bestCombo=0;
 const ROUND=60;
 let timeLeft=ROUND,lastT=0,endT=0;
 let bugs=[],webs=[],splats=[],booms=[],particles=[];
-let landmarker=null,faceDet=null,faces=[],faceTick=0,mirror=true,lastVideoTime=-1;
+let landmarker=null,faceDet=null,faceLm=null,faceTracks=[],faceTick=0,faceCost=0,faceSlow=false,lastFaceTime=-1,mirror=true,lastVideoTime=-1;
+/* độ đậm mặt nạ: nhìn xuyên thấy mặt người, chỉnh được bằng nút 🎭 */
+const MASK_STEPS=[.35,.6,.85,1];
+let maskAlpha=.6;try{const v=+localStorage.getItem("nhen_mask");if(v>0&&v<=1)maskAlpha=v;}catch(e){}
 const hands={};
 let comboT=0;
 
@@ -429,72 +433,81 @@ function drawBoom(x){
   ctx.globalAlpha=1;
 }
 /* ============ Mặt nạ anh hùng nhện dán lên mặt ============ */
+/* vị trí 2 mắt trên ảnh mask.png (tỉ lệ theo khung ảnh) để đặt trùng mắt người */
+const EYE_Y=.501,EYE_X=.497,EYE_DIST=.532;
+/* ChatGPT vẽ 2 mắt kính cách xa: phóng to thêm cho trùm từ trán xuống cằm, hạ nhẹ xuống */
+const MASK_SCALE=1.32,MASK_DROP=.045;
+function updateFaces(found,now){
+  const used=new Set();
+  for(const e of found){
+    let a=e[0],b=e[1];if(a.x>b.x){const t=a;a=b;b=t;}
+    const m={x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(b.x-a.x,b.y-a.y),ang:Math.atan2(b.y-a.y,b.x-a.x)};
+    if(!(m.d>4))continue;
+    /* ghép với khuôn mặt gần nhất đang theo dõi (nhiều người vẫn không lẫn) */
+    let best=null,bd=1e9;
+    for(const t of faceTracks){if(used.has(t))continue;const dd=Math.hypot(t.x-m.x,t.y-m.y);if(dd<bd){bd=dd;best=t;}}
+    if(best&&bd<best.d*2.5){
+      const t=best;used.add(t);
+      const dt=Math.max(8,now-t.t);
+      /* di chuyển nhanh thì bám sát ngay, đứng yên thì làm mượt để mặt nạ không rung */
+      const k=Math.min(.95,.35+bd/t.d*1.2);
+      const nx=t.x+(m.x-t.x)*k,ny=t.y+(m.y-t.y)*k;
+      t.vx=t.vx*.5+((nx-t.x)/dt)*.5;t.vy=t.vy*.5+((ny-t.y)/dt)*.5;
+      t.x=nx;t.y=ny;
+      t.d+=(m.d-t.d)*.45;
+      let da=m.ang-t.ang;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
+      t.ang+=da*.5;t.t=now;
+    }else{
+      const t={x:m.x,y:m.y,d:m.d,ang:m.ang,vx:0,vy:0,t:now};faceTracks.push(t);used.add(t);
+    }
+  }
+  faceTracks=faceTracks.filter(t=>now-t.t<450);
+}
 function drawMask(now){
-  for(const f of faces){
-    const kp=f.kp||[],box=f.box;
-    /* góc nghiêng đầu: luôn lấy mắt bên trái màn hình trước nên soi gương vẫn đúng */
-    let ang=0;
-    if(kp.length>=2){
-      let a=kp[0],b=kp[1];
-      if(a.x>b.x){const t=a;a=b;b=t;}
-      ang=Math.atan2(b.y-a.y,b.x-a.x);
-    }
-    let cx,cy,w,hh;
-    if(box&&box.w>20){
-      /* nới rộng khung mặt để trùm hết tóc, tai và cằm */
-      w=box.w*1.52;hh=box.h*1.78;
-      cx=box.x+box.w/2;cy=box.y+box.h*.46;
-    }else if(kp.length>=6){
-      const wid=Math.max(Math.hypot(kp[5].x-kp[4].x,kp[5].y-kp[4].y),Math.hypot(kp[1].x-kp[0].x,kp[1].y-kp[0].y)*2.3);
-      if(!(wid>10))continue;
-      w=wid*1.7;hh=w*1.32;
-      cx=(kp[0].x+kp[1].x)/2*.4+kp[2].x*.6;cy=(kp[0].y+kp[1].y)/2*.3+kp[2].y*.7;
-    }else continue;
-    ctx.save();ctx.translate(cx,cy);ctx.rotate(ang);
-    if(IMG.mask){ctx.drawImage(IMG.mask,-w/2,-hh/2,w,hh);ctx.restore();continue;}
-    /* hình vẽ sẵn: mũ trùm kín đầu, vải chàm, mắt kính giọt nước */
-    const head=()=>{
-      ctx.beginPath();
-      ctx.moveTo(0,-hh*.5);
-      ctx.bezierCurveTo(w*.54,-hh*.48,w*.5,hh*.1,w*.29,hh*.37);
-      ctx.bezierCurveTo(w*.17,hh*.5,-w*.17,hh*.5,-w*.29,hh*.37);
-      ctx.bezierCurveTo(-w*.5,hh*.1,-w*.54,-hh*.48,0,-hh*.5);
-      ctx.closePath();
-    };
-    const g=ctx.createLinearGradient(0,-hh*.5,0,hh*.5);
-    g.addColorStop(0,"#3a42a0");g.addColorStop(.55,"#262c76");g.addColorStop(1,"#171a4e");
-    ctx.fillStyle=g;head();ctx.fill();
-    ctx.save();head();ctx.clip();
-    /* mạng nhện mờ chìm trong vải */
-    ctx.strokeStyle="rgba(140,235,255,.26)";ctx.lineWidth=Math.max(1,w*.009);
-    for(let i=0;i<10;i++){const a=i/10*6.283;
-      ctx.beginPath();ctx.moveTo(0,-hh*.06);ctx.lineTo(Math.cos(a)*w*.75,-hh*.06+Math.sin(a)*hh*.75);ctx.stroke();}
-    for(let k=1;k<=5;k++){
-      ctx.beginPath();
-      for(let i=0;i<=10;i++){const a=i/10*6.283,rr=k/5;
-        const x=Math.cos(a)*w*.52*rr,y=-hh*.06+Math.sin(a)*hh*.56*rr;
-        i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
-      ctx.closePath();ctx.stroke();
-    }
-    /* ánh sáng hắt bên trái */
-    const sg=ctx.createLinearGradient(-w*.5,0,w*.2,0);
-    sg.addColorStop(0,"rgba(255,255,255,.14)");sg.addColorStop(1,"rgba(255,255,255,0)");
-    ctx.fillStyle=sg;ctx.fillRect(-w*.5,-hh*.5,w,hh);
+  for(const t of faceTracks){
+    const age=now-t.t;
+    const fade=age<250?1:Math.max(0,1-(age-250)/200);
+    if(fade<=0)continue;
+    /* đoán trước vị trí giữa 2 lần nhận diện để mặt nạ không bị trễ sau mặt */
+    const lead=Math.min(age,60)*.8;
+    ctx.save();ctx.translate(t.x+t.vx*lead,t.y+t.vy*lead);ctx.rotate(t.ang);
+    ctx.globalAlpha=maskAlpha*fade;
+    if(IMG.mask){
+      const w=t.d/EYE_DIST*MASK_SCALE,hh=w*IMG.mask.height/IMG.mask.width;
+      ctx.drawImage(IMG.mask,-w*EYE_X,-hh*(EYE_Y-MASK_DROP),w,hh);
+    }else drawMaskVector(t.d);
     ctx.restore();
-    /* mắt kính */
-    for(const sgn of[-1,1]){
-      ctx.save();ctx.translate(sgn*w*.21,-hh*.07);ctx.rotate(sgn*.26);
-      ctx.beginPath();
-      ctx.moveTo(0,-hh*.13);
-      ctx.bezierCurveTo(sgn*w*.26,-hh*.1,sgn*w*.21,hh*.07,sgn*w*.02,hh*.1);
-      ctx.bezierCurveTo(-sgn*w*.04,hh*.05,-sgn*w*.03,-hh*.07,0,-hh*.13);
-      ctx.closePath();
-      ctx.fillStyle="#f2fbff";ctx.fill();
-      ctx.strokeStyle="#0b0e2c";ctx.lineWidth=Math.max(2,w*.022);ctx.stroke();
-      ctx.fillStyle="rgba(120,200,255,.55)";
-      ctx.beginPath();ctx.ellipse(sgn*w*.07,-hh*.04,w*.05,hh*.03,sgn*.3,0,7);ctx.fill();
-      ctx.restore();
-    }
+  }
+  ctx.globalAlpha=1;
+}
+/* mặt nạ vẽ sẵn khi chưa có mask.png: gốc toạ độ đang ở giữa 2 mắt */
+function drawMaskVector(d){
+  const w=d/.42,hh=w*1.3;
+  ctx.translate(0,hh*.07);
+  const head=()=>{
+    ctx.beginPath();ctx.moveTo(0,-hh*.5);
+    ctx.bezierCurveTo(w*.54,-hh*.48,w*.5,hh*.1,w*.29,hh*.37);
+    ctx.bezierCurveTo(w*.17,hh*.5,-w*.17,hh*.5,-w*.29,hh*.37);
+    ctx.bezierCurveTo(-w*.5,hh*.1,-w*.54,-hh*.48,0,-hh*.5);
+    ctx.closePath();
+  };
+  const g=ctx.createLinearGradient(0,-hh*.5,0,hh*.5);
+  g.addColorStop(0,"#3a42a0");g.addColorStop(1,"#171a4e");
+  ctx.fillStyle=g;head();ctx.fill();
+  ctx.save();head();ctx.clip();
+  ctx.strokeStyle="rgba(140,235,255,.5)";ctx.lineWidth=Math.max(1,w*.009);
+  for(let i=0;i<10;i++){const a=i/10*6.283;
+    ctx.beginPath();ctx.moveTo(0,-hh*.06);ctx.lineTo(Math.cos(a)*w*.75,-hh*.06+Math.sin(a)*hh*.75);ctx.stroke();}
+  ctx.restore();
+  for(const sgn of[-1,1]){
+    ctx.save();ctx.translate(sgn*w*.21,-hh*.07);ctx.rotate(sgn*.26);
+    ctx.beginPath();ctx.moveTo(0,-hh*.13);
+    ctx.bezierCurveTo(sgn*w*.26,-hh*.1,sgn*w*.21,hh*.07,sgn*w*.02,hh*.1);
+    ctx.bezierCurveTo(-sgn*w*.04,hh*.05,-sgn*w*.03,-hh*.07,0,-hh*.13);
+    ctx.closePath();
+    ctx.globalCompositeOperation="destination-out";ctx.fillStyle="#000";ctx.fill();
+    ctx.globalCompositeOperation="source-over";
+    ctx.strokeStyle="#0b0e2c";ctx.lineWidth=Math.max(2,w*.022);ctx.stroke();
     ctx.restore();
   }
 }
@@ -548,23 +561,27 @@ function frame(now){
       lastVideoTime=video.currentTime;
       try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
     }
-    /* nhận diện mặt nhẹ hơn: 3 khung hình một lần */
-    if(faceDet&&!document.hidden&&(faceTick++%3===0)){
+    /* nhận diện mặt mỗi khung hình mới; máy yếu thì tự giãn ra cách 1 khung */
+    if((faceLm||faceDet)&&!document.hidden&&video.currentTime!==lastFaceTime&&(!faceSlow||(faceTick++%2===0))){
+      lastFaceTime=video.currentTime;
+      const t0=performance.now();
       try{
-        const fr=faceDet.detectForVideo(video,Math.round(now));
-        const vw=video.videoWidth,vh=video.videoHeight;
-        faces=(fr.detections||[]).map(d=>{
-          const kp=(d.keypoints||[]).map(mapLm);
-          let box=null;
-          const bb=d.boundingBox;
-          if(bb){
-            const a=mapLm({x:bb.originX/vw,y:bb.originY/vh});
-            const c=mapLm({x:(bb.originX+bb.width)/vw,y:(bb.originY+bb.height)/vh});
-            box={x:Math.min(a.x,c.x),y:Math.min(a.y,c.y),w:Math.abs(c.x-a.x),h:Math.abs(c.y-a.y)};
-          }
-          return {kp,box};
-        });
+        let found=[];
+        if(faceLm){
+          const fr=faceLm.detectForVideo(video,Math.round(now));
+          /* tâm mắt = trung bình 2 khoé mắt */
+          found=(fr.faceLandmarks||[]).map(L=>{
+            const avg=(i,j)=>mapLm({x:(L[i].x+L[j].x)/2,y:(L[i].y+L[j].y)/2});
+            return [avg(33,133),avg(263,362)];
+          });
+        }else{
+          const fr=faceDet.detectForVideo(video,Math.round(now));
+          found=(fr.detections||[]).filter(d=>d.keypoints&&d.keypoints.length>=2)
+            .map(d=>[mapLm(d.keypoints[0]),mapLm(d.keypoints[1])]);
+        }
+        updateFaces(found,now);
       }catch(e){}
+      faceCost=faceCost*.9+(performance.now()-t0)*.1;faceSlow=faceCost>22;
     }
     drawMask(now);
   }
@@ -622,8 +639,16 @@ function resetGame(){
   $("over").hidden=true;$("combo").hidden=true;playing=true;
   for(let i=0;i<3;i++)spawnBug(false);
 }
+function updateMaskBtn(){$("b-mask").textContent="🎭 "+Math.round(maskAlpha*100)+"%";}
+$("b-mask").onclick=()=>{
+  const i=MASK_STEPS.findIndex(v=>Math.abs(v-maskAlpha)<.01);
+  maskAlpha=MASK_STEPS[(i+1)%MASK_STEPS.length];updateMaskBtn();
+  try{localStorage.setItem("nhen_mask",maskAlpha);}catch(e){}
+  toast("Độ đậm mặt nạ: "+Math.round(maskAlpha*100)+"%");
+};
 function enter(m){
   mode=m;$("start").hidden=true;$("hud").hidden=false;resetGame();
+  if(m==="cam"){$("b-mask").hidden=false;updateMaskBtn();}
   toast(m==="touch"?"Chạm vào con muỗi để bắn tơ.":"Đẩy bàn tay về phía màn hình để phóng tơ!");
 }
 function showErr(msg){const e=$("err");e.textContent=msg;e.hidden=false;$("b-cam").disabled=false;$("b-cam").textContent="Thử bật camera lại";}
@@ -651,12 +676,19 @@ $("b-cam").onclick=async()=>{
     const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2});
     try{landmarker=await HandLandmarker.createFromOptions(files,opt("GPU"));}
     catch(_){landmarker=await HandLandmarker.createFromOptions(files,opt("CPU"));}
-    /* mặt nạ: không có cũng chơi được bình thường */
+    /* mặt nạ: dùng bộ 468 điểm trên mặt cho bám sát; lỗi thì dùng loại nhẹ; không có cũng chơi được */
+    btn.textContent="Đang tải bộ nhận diện khuôn mặt…";
     try{
-      const {FaceDetector}=await import(base+"/vision_bundle.mjs");
-      const fopt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",delegate:d},runningMode:"VIDEO"});
-      try{faceDet=await FaceDetector.createFromOptions(files,fopt("GPU"));}
-      catch(_){faceDet=await FaceDetector.createFromOptions(files,fopt("CPU"));}
+      const {FaceLandmarker,FaceDetector}=await import(base+"/vision_bundle.mjs");
+      try{
+        const lopt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",delegate:d},runningMode:"VIDEO",numFaces:2});
+        try{faceLm=await FaceLandmarker.createFromOptions(files,lopt("GPU"));}
+        catch(_){faceLm=await FaceLandmarker.createFromOptions(files,lopt("CPU"));}
+      }catch(e){
+        const fopt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",delegate:d},runningMode:"VIDEO"});
+        try{faceDet=await FaceDetector.createFromOptions(files,fopt("GPU"));}
+        catch(_){faceDet=await FaceDetector.createFromOptions(files,fopt("CPU"));}
+      }
     }catch(e){console.warn("khong tai duoc mat na",e);}
   }catch(e){
     console.error(e);showErr("Không tải được bộ nhận diện bàn tay. Máy cần có mạng Internet. Kiểm tra mạng rồi thử lại.");return;
