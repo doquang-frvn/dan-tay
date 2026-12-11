@@ -284,6 +284,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
   </div>
 </div>
 
+<script src="tay.js"></script>
 <script src="nhac.js"></script>
 <script src="giong.js?v=3"></script>
 <script src="toan-de.js"></script>
@@ -1846,6 +1847,8 @@ function frame(now){
   if(mode==="cam")drawCostume(now);
   updateDress(now);
   if(mapOn())mzTop(now,dt);
+  /* bấm nút bằng tay ở bản đồ / sổ / chơi nhanh (bản đồ đã tự vẽ bàn tay nên không vẽ thêm) */
+  if(mode==="cam")TAY.feed($("clue").hidden?handCursors(now).filter(c=>c.cam):[],{draw:!mapOn()});
   /* 4. đồ vật ở gần, nhòe như xóa phông (tạo chiều sâu) */
   if(sc&&mode!=="cam")Canh.front(ctx,W,H,sc,{alpha:.85,sharp:true});
   /* 5. trò chơi + kính lúp */
@@ -1887,6 +1890,7 @@ $("b-cam").onclick=async()=>{
 };
 window.addEventListener("resize",()=>{qBottom=0;if(P&&P.vis&&!$("qcard").hidden)drawVis(P.vis);});
 requestAnimationFrame(frame);
+TAY.auto(()=>$("b-cam").click());
 </script>
 </body>
 </html>

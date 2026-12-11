@@ -166,6 +166,7 @@ a.btn{text-decoration:none}
   </div>
 </div>
 
+<script src="tay.js"></script>
 <script src="nhac.js"></script>
 <script src="canh.js"></script>
 <script src="gioihan.js"></script>
@@ -442,6 +443,7 @@ function frame(now){
     try{const r=camPose.detectForVideo(cam,Math.round(now));
       const ps=(r.landmarks||[]).map(l=>l.map(x=>mapCam(x,cf)));const b=biggest(ps);
       camLm=b?(camLm?b.map((p,i)=>({x:camLm[i].x+(p.x-camLm[i].x)*.6,y:camLm[i].y+(p.y-camLm[i].y)*.6,v:p.v})):b):null;
+      TAY.feed(camLm?[19,20].filter(i=>camLm[i]&&camLm[i].v>.5).map(i=>camLm[i]):[]);
     }catch(e){}
   }
   if(refPose&&ref.videoWidth&&ref.currentTime!==lastRefT&&(!slow||parity%2===1)){

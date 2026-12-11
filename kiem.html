@@ -103,6 +103,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   </div>
 </div>
 
+<script src="tay.js"></script>
 <script src="nhac.js"></script>
 <script src="tu-vung.js"></script>
 <script src="giong.js?v=3"></script>
@@ -507,6 +508,7 @@ function frame(now){
     if(landmarker&&video.currentTime!==lastVideoTime&&!document.hidden){
       lastVideoTime=video.currentTime;
       try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
+      TAY.feed(Object.values(hands).filter(h=>now-h.t<300).map(h=>h.pts[8]));
     }
   }
   if(mode==="touch"){Canh.backT(ctx,W,H,"kiem",{alpha:1,sharp:true,dim:.15});Canh.frontT(ctx,W,H,"kiem",{alpha:.85});}
@@ -628,6 +630,7 @@ $("b-cam").onclick=async()=>{
 $("b-music").textContent=Nhac.isOn()?"🎵 Nhạc":"🔇 Nhạc";
 $("b-music").onclick=()=>{initAudio();const on=Nhac.toggle();$("b-music").textContent=on?"🎵 Nhạc":"🔇 Nhạc";};
 requestAnimationFrame(frame);
+TAY.auto(()=>$("b-cam").click());
 </script>
 </body>
 </html>

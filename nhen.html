@@ -120,6 +120,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   </div>
 </div>
 
+<script src="tay.js"></script>
 <script src="nhac.js"></script>
 <script src="canh.js"></script>
 <script src="giong.js?v=3"></script>
@@ -476,6 +477,11 @@ function updateFaces(found,now){
     let a=e[0],b=e[1];if(a.x>b.x){const t=a;a=b;b=t;}
     const m={x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(b.x-a.x,b.y-a.y),ang:Math.atan2(b.y-a.y,b.x-a.x)};
     if(!(m.d>4))continue;
+    /* đo khuôn mặt theo trục nghiêng của mặt: lên trán, xuống cằm, bề ngang 2 má */
+    const g=e[2];
+    if(g){const nx=-Math.sin(m.ang),ny=Math.cos(m.ang),proj=q=>(q.x-m.x)*nx+(q.y-m.y)*ny;
+      m.up=-proj(g.top);m.down=proj(g.chin);m.fw=Math.hypot(g.cr.x-g.cl.x,g.cr.y-g.cl.y);
+      if(!(m.up>m.d*.5&&m.down>m.d*.8&&m.fw>m.d))m.up=m.down=m.fw=0;}
     /* ghép với khuôn mặt gần nhất đang theo dõi (nhiều người vẫn không lẫn) */
     let best=null,bd=1e9;
     for(const t of faceTracks){if(used.has(t))continue;const dd=Math.hypot(t.x-m.x,t.y-m.y);if(dd<bd){bd=dd;best=t;}}
@@ -488,10 +494,11 @@ function updateFaces(found,now){
       t.vx=t.vx*.5+((nx-t.x)/dt)*.5;t.vy=t.vy*.5+((ny-t.y)/dt)*.5;
       t.x=nx;t.y=ny;
       t.d+=(m.d-t.d)*.45;
+      if(m.up){if(!t.up){t.up=m.up;t.down=m.down;t.fw=m.fw;}else{t.up+=(m.up-t.up)*.3;t.down+=(m.down-t.down)*.3;t.fw+=(m.fw-t.fw)*.3;}}
       let da=m.ang-t.ang;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
       t.ang+=da*.5;t.t=now;
     }else{
-      const t={x:m.x,y:m.y,d:m.d,ang:m.ang,vx:0,vy:0,t:now};faceTracks.push(t);used.add(t);
+      const t={x:m.x,y:m.y,d:m.d,ang:m.ang,vx:0,vy:0,t:now,up:m.up||0,down:m.down||0,fw:m.fw||0};faceTracks.push(t);used.add(t);
     }
   }
   faceTracks=faceTracks.filter(t=>now-t.t<450);
@@ -505,7 +512,15 @@ function drawMask(now){
     const lead=Math.min(age,60)*.8;
     ctx.save();ctx.translate(t.x+t.vx*lead,t.y+t.vy*lead);ctx.rotate(t.ang);
     ctx.globalAlpha=maskAlpha*fade;
-    if(IMG.mask){
+    if(IMG.mask&&t.up){
+      /* co kéo theo đúng khuôn mặt: ngang theo 2 má, nửa trên theo trán, nửa dưới theo cằm;
+         đường mắt của mặt nạ luôn nằm đúng đường mắt người */
+      const im=IMG.mask,iw=im.width,ih=im.height,ey=EYE_Y*ih,wEye=t.d/EYE_DIST;
+      const w=Math.max(wEye*1.05,Math.min(wEye*1.5,t.fw*1.12));
+      const up=Math.max(t.d*1.1,Math.min(t.d*2.4,t.up*1.3)),dn=Math.max(t.d*1.3,Math.min(t.d*3,t.down*1.1));
+      ctx.drawImage(im,0,0,iw,ey,-w*EYE_X,-up,w,up);
+      ctx.drawImage(im,0,ey,iw,ih-ey,-w*EYE_X,0,w,dn);
+    }else if(IMG.mask){
       const w=t.d/EYE_DIST*MASK_SCALE,hh=w*IMG.mask.height/IMG.mask.width;
       ctx.drawImage(IMG.mask,-w*EYE_X,-hh*(EYE_Y-MASK_DROP),w,hh);
     }else drawMaskVector(t.d);
@@ -601,6 +616,7 @@ function frame(now){
     if(landmarker&&video.currentTime!==lastVideoTime&&!document.hidden){
       lastVideoTime=video.currentTime;
       try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
+      TAY.feed(Object.values(hands).filter(h=>now-h.t<300).map(h=>h.pts[8]));
     }
     /* nhận diện mặt mỗi khung hình mới; máy yếu thì tự giãn ra cách 1 khung */
     if((faceLm||faceDet)&&!document.hidden&&video.currentTime!==lastFaceTime&&(!faceSlow||(faceTick++%2===0))){
@@ -613,7 +629,8 @@ function frame(now){
           /* tâm mắt = trung bình 2 khoé mắt */
           found=(fr.faceLandmarks||[]).map(L=>{
             const avg=(i,j)=>mapLm({x:(L[i].x+L[j].x)/2,y:(L[i].y+L[j].y)/2});
-            return [avg(33,133),avg(263,362)];
+            /* thêm trán, cằm, hai má để kéo mặt nạ vừa từng khuôn mặt (mặt dài / mặt tròn) */
+            return [avg(33,133),avg(263,362),{top:mapLm(L[10]),chin:mapLm(L[152]),cl:mapLm(L[234]),cr:mapLm(L[454])}];
           });
         }else{
           const fr=faceDet.detectForVideo(video,Math.round(now));
@@ -757,6 +774,7 @@ $("b-cam").onclick=async()=>{
 $("b-music").textContent=Nhac.isOn()?"🎵 Nhạc":"🔇 Nhạc";
 $("b-music").onclick=()=>{initAudio();const on=Nhac.toggle();$("b-music").textContent=on?"🎵 Nhạc":"🔇 Nhạc";};
 requestAnimationFrame(frame);
+TAY.auto(()=>$("b-cam").click());
 </script>
 </body>
 </html>

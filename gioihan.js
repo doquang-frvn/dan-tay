@@ -2,7 +2,7 @@
    GIỚI HẠN GIỜ CHƠI (dùng chung mọi trò)
    - Đếm tổng thời gian CHƠI THẬT trong ngày của tất cả các trò.
    - Mỗi 10 phút: nghỉ mắt 1 phút (vươn vai, nhìn xa, uống nước).
-   - Còn 2 phút: nhắc. Hết giờ (mặc định 30 phút/ngày): khóa,
+   - Còn 2 phút: nhắc. Hết giờ (mặc định 45 phút/ngày): khóa,
      bố mẹ giải một phép tính khó để mở thêm 10 phút.
    - Không ngắt giữa chừng: đợi bé chơi xong ván/đoạn đang chơi
      (tối đa 90 giây) rồi mới hiện màn nghỉ / màn hết giờ.
@@ -13,9 +13,11 @@
 (function(){
 "use strict";
 const CFG_KEY="gh_cfg",DAY_KEY="gh_day";
-const DEF={limit:30,breakEvery:10,breakLen:60};
+const DEF={limit:45,breakEvery:10,breakLen:60};
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function cfg(){try{return Object.assign({},DEF,JSON.parse(localStorage.getItem(CFG_KEY)||"{}"));}catch(e){return Object.assign({},DEF);}}
+/* đổi mặc định 30 → 45 phút: máy đã lưu 30 thì nâng lên 45 một lần */
+try{if(!localStorage.getItem("gh_v45")){const c=JSON.parse(localStorage.getItem(CFG_KEY)||"null");if(c&&c.limit===30){c.limit=45;localStorage.setItem(CFG_KEY,JSON.stringify(c));}localStorage.setItem("gh_v45","1");}}catch(e){}
 function setCfg(c){try{localStorage.setItem(CFG_KEY,JSON.stringify(c));}catch(e){}}
 function day(){
   let d;try{d=JSON.parse(localStorage.getItem(DAY_KEY)||"null");}catch(e){d=null;}
@@ -143,6 +145,8 @@ window.GioiHan={
   /* cho trang sân chơi */
   status(){const c=cfg(),d=day();return {limit:c.limit,used:Math.floor(d.used/60),left:c.limit>0?Math.max(0,Math.ceil((allowed(c,d)-d.used)/60)):null,breakEvery:c.breakEvery};},
   config:cfg,
+  /* đang chơi một ván (để tắt bấm nút bằng tay cho khỏi bấm nhầm) */
+  playing(){try{return !!(H&&H.isPlaying());}catch(e){return false;}},
   setConfig(c){setCfg(Object.assign(cfg(),c));},
   resetToday(){saveDay({date:today(),used:0,sinceBreak:0,extra:0,warned:false});},
   gate(container,onOk,label){injectCss();return parentGate(container,onOk,label);},

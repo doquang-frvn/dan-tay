@@ -217,6 +217,7 @@ body.focus #word,body.focus #banner{visibility:hidden}
   </div>
 </div>
 
+<script src="tay.js"></script>
 <script src="nhac.js"></script>
 <script src="tu-vung.js"></script>
 <script src="giong.js?v=3"></script>
@@ -1063,6 +1064,7 @@ function frame(now){
       lastVideoTime=video.currentTime;
       const t0=performance.now();
       try{processPose(pose.detectForVideo(video,now),now);}catch(e){console.error(e);}
+      TAY.feed(lm&&track&&now-track.t<300?[19,20].filter(i=>lm[i]&&lm[i].v>.5).map(i=>lm[i]):[]);
       const ms=performance.now()-t0;detMs=detN?detMs*.95+ms*.05:ms;detN++;
       if(usingFull&&detN>120&&detMs>30&&poseLite){pose=poseLite;usingFull=false;}
     }
@@ -1203,6 +1205,7 @@ $("b-music").textContent=Nhac.isOn()?"🎵 Nhạc":"🔇 Nhạc";
 $("b-music").onclick=()=>{initAudio();const on=Nhac.toggle();$("b-music").textContent=on?"🎵 Nhạc":"🔇 Nhạc";};
 if(cabText()){$("cab-start").textContent=cabText();$("cab-start").hidden=false;}
 requestAnimationFrame(frame);
+TAY.auto(()=>$("b-cam").click());
 </script>
 </body>
 </html>

@@ -56,12 +56,45 @@ dialog::backdrop{background:rgba(5,8,18,.8);backdrop-filter:blur(6px)}
 .pane .opts button{font:inherit;font-weight:600;min-height:44px;min-width:64px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer;padding:6px 12px}
 .pane .opts button[aria-pressed="true"]{background:var(--c6);color:#1a1200;border-color:transparent}
 .pane .foot{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.tay-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:.32;z-index:0;pointer-events:none}
+body>*:not(.tay-video):not(dialog){position:relative;z-index:1}
+.tay-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;margin:-10px 0 18px}
+.tay-bar .tbtn{font:inherit;font-family:var(--display);font-weight:800;font-size:19px;min-height:54px;border-radius:999px;border:2px solid var(--c3);
+  background:rgba(15,21,36,.75);color:var(--ink);padding:8px 22px;cursor:pointer}
+.tay-bar .tbtn.on{background:var(--c3);color:#06281c}
+.tay-bar small{color:var(--mute);font-size:15px;max-width:520px;text-align:center}
 footer{margin-top:22px;color:var(--mute);font-size:14px;text-align:center}
+/* chơi bằng tay: gọn trong một màn hình, thẻ to dễ chỉ */
+body.tay{padding:10px 14px;height:100vh;height:100dvh;overflow:hidden;justify-content:flex-start}
+body.tay h1{font-size:clamp(26px,4vw,40px);margin:0}
+body.tay .sub,body.tay .tv,body.tay footer,body.tay .tay-bar small{display:none}
+body.tay .tay-bar{margin:6px 0}
+body.tay .time{margin:0 0 10px;padding:4px 8px 4px 16px}
+body.tay .cards{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:14px;max-width:none}
+body.tay .card{max-width:none;padding:14px;justify-content:center;align-items:center;text-align:center;gap:6px}
+body.tay .card p{display:none}
+body.tay .card .ico{font-size:clamp(40px,7vh,72px)}
+body.tay .card h2{font-size:clamp(20px,3.4vh,30px)}
+body.tay .card .go{align-self:center}
+body.tay .card{min-height:0;overflow:hidden}
+body.tay .time .bar{width:90px}
+@media (orientation:portrait){
+  body.tay .cards{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+  body.tay .card .tag,body.tay .card .go{display:none}
+  body.tay .card h2{font-size:clamp(18px,5vw,26px);line-height:1.15}
+  body.tay .tay-bar .tbtn{font-size:16px;min-height:46px;padding:6px 16px}
+}
+@media (max-height:520px){body.tay .card .tag{display:none}body.tay h1{display:none}}
 </style>
 </head>
 <body>
 <h1>Sân Chơi <span>Vận Động</span></h1>
 <p class="sub">Trò chơi dùng camera cho trẻ con và cả nhà: vẫy tay, vung kiếm, nhảy né, phá án — vừa chơi vừa học tiếng Anh và toán.</p>
+
+<div class="tay-bar">
+  <button class="tbtn" id="b-tay" data-tay="off">✋ Chơi bằng tay (camera)</button>
+  <small id="tay-txt">Bật lên: bé giơ tay chỉ vào trò chơi và giữ yên để chọn, vào trò là tự mở camera.</small>
+</div>
 
 <div class="time" id="time">
   <span class="txt" id="time-txt">⏱️ Hôm nay đã chơi 0 phút</span>
@@ -119,6 +152,7 @@ footer{margin-top:22px;color:var(--mute);font-size:14px;text-align:center}
 <footer>Hình từ camera chỉ xử lý ngay trên máy, không gửi đi đâu.</footer>
 <dialog id="dlg" aria-label="Cài đặt cho bố mẹ"><div class="pane" id="pane"></div></dialog>
 <script src="gioihan.js"></script>
+<script src="tay.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 function showTime(){
@@ -150,6 +184,21 @@ function settings(){
   const x=document.createElement("button");x.className="pbtn";x.textContent="Xong";x.onclick=()=>$("dlg").close();
   f.append(r,x);p.appendChild(f);
 }
+/* ---- chơi bằng tay ---- */
+let tayVid=null;
+function tayUI(){const o=TAY.on();document.body.classList.toggle("tay",o);$("b-tay").classList.toggle("on",o);$("b-tay").textContent=o?"✋ Đang chơi bằng tay · bấm để tắt":"✋ Chơi bằng tay (camera)";
+  $("tay-txt").textContent=o?"Giơ tay chỉ vào trò chơi và giữ yên để chọn. Vào trò là tự mở camera.":"Bật lên: bé giơ tay chỉ vào trò chơi và giữ yên để chọn, vào trò là tự mở camera.";}
+async function tayStart(){
+  if(tayVid)return;
+  $("tay-txt").textContent="Đang mở camera…";
+  try{tayVid=await TAY.camera({cls:"tay-video"});tayUI();}
+  catch(e){TAY.set(false);tayUI();$("tay-txt").textContent="Không mở được camera — kiểm tra quyền Camera của trình duyệt rồi bấm lại.";}
+}
+$("b-tay").onclick=()=>{
+  if(TAY.on()){TAY.set(false);if(tayVid){try{tayVid.srcObject.getTracks().forEach(t=>t.stop());}catch(e){}tayVid.remove();tayVid=null;}location.reload();return;}
+  TAY.set(true);tayUI();tayStart();
+};
+tayUI();if(TAY.on())tayStart();
 $("b-parent").onclick=()=>{
   const p=$("pane");p.textContent="";
   const h=document.createElement("h3");h.textContent="Dành cho bố mẹ";p.appendChild(h);
