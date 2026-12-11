@@ -120,6 +120,14 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
   font-family:var(--display);font-weight:800;font-size:clamp(20px,3.4vw,30px);text-align:center;pointer-events:none;max-width:92vw;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 .photo{display:block;max-width:100%;max-height:40vh;margin:0 auto;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 .linkbtn{background:none;border:0;color:var(--mute);text-decoration:underline;font-size:15px;padding:6px;min-height:40px}
+/* ===== chọn nút bằng bàn tay ===== */
+.hcur{position:fixed;z-index:9000;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(47,214,163,.3);
+  border:4px solid #2fd6a3;display:grid;place-items:center;font-size:34px;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.clue .btn{position:relative;overflow:hidden}
+.clue .btn::after{content:"";position:absolute;left:0;bottom:0;height:8px;width:var(--hp,0%);background:#2fd6a3;border-radius:0 4px 4px 0}
+.clue .btn.hhov{outline:4px solid #2fd6a3;outline-offset:2px;transform:scale(1.03)}
+.hhint{margin:0;font-weight:700;font-size:15px;color:#0d7a54}
+
 /* ===== bản đồ mê cung ===== */
 #map{position:fixed;inset:0;pointer-events:none}
 #map .mtop,#map .mtop *{pointer-events:auto}
@@ -410,13 +418,20 @@ function processPose(res,now){
   updateMotion(now);
 }
 /* đếm ngón tay đang giơ */
-function countFingers(h){
-  const pc={x:(h[0].x+h[5].x+h[9].x+h[13].x+h[17].x)/5,y:(h[0].y+h[5].y+h[9].y+h[13].y+h[17].y)/5};
-  const d=i=>Math.hypot(h[i].x-pc.x,h[i].y-pc.y);let n=0;
-  for(const [tip,pip] of [[8,6],[12,10],[16,14],[20,18]])if(d(tip)>d(pip)*1.15)n++;
-  if(d(4)>d(3)*1.08&&Math.hypot(h[4].x-h[5].x,h[4].y-h[5].y)>Math.hypot(h[3].x-h[5].x,h[3].y-h[5].y)*1.05)n++;
-  return n;
+/* đếm ngón tay đang giơ: ngón phải DUỖI THẲNG (hai đốt gần thẳng hàng) và đầu ngón ở xa cổ tay.
+   Ngón gập/co một nửa không được tính. Trả cả danh sách ngón để vẽ xanh (tính) / xám (không tính). */
+function fingerState(h){
+  const d=(a,b)=>Math.hypot(h[a].x-h[b].x,h[a].y-h[b].y),size=d(0,9)||1;
+  const straight=(a,b,c)=>{const ux=h[b].x-h[a].x,uy=h[b].y-h[a].y,vx=h[c].x-h[b].x,vy=h[c].y-h[b].y;
+    return (ux*vx+uy*vy)/((Math.hypot(ux,uy)*Math.hypot(vx,vy))||1);};
+  const up=[];
+  for(const [mcp,pip,dip,tip] of [[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]])
+    up.push(d(tip,0)>d(mcp,0)*1.5&&straight(mcp,pip,dip)>.72&&straight(pip,dip,tip)>.6&&d(tip,mcp)>size*.55);
+  /* ngón cái: thẳng, chĩa ra xa gốc ngón trỏ và xa lòng bàn tay */
+  const thumb=straight(2,3,4)>.75&&d(4,5)>size*.5&&d(4,9)>size*.6&&d(4,17)>d(3,17)*1.05;
+  return {thumb,up,n:up.filter(Boolean).length+(thumb?1:0)};
 }
+function countFingers(h){return fingerState(h).n;}
 function processHands(res,now){
   handSets=(res.landmarks||[]).map(h=>h.map(mapN));
   if(handSets.length)handsSeen=now;
@@ -753,7 +768,11 @@ function mkFinger(p){
     if(handFail||(now-this.t0>9000&&now-handsSeen>6000)){this.fallback=mkBubble(p,p.ch);this.fallback.start();fb("Dùng bong bóng để trả lời nhé!","hint");return;}
     if(pz.locked||paused)return;
     if(!handSets.length||now-handsSeen>400){this.cnt=null;return;}
-    const n=handSets.reduce((s,h)=>s+countFingers(h),0);
+    const raw=handSets.reduce((s,h)=>s+countFingers(h),0);
+    this.hist=(this.hist||[]).filter(q=>now-q.t<500);this.hist.push({t:now,n:raw});
+    const tally={};for(const q of this.hist)tally[q.n]=(tally[q.n]||0)+1;
+    let n=raw,best=0;for(const k in tally)if(tally[k]>best){best=tally[k];n=+k;}
+    if(best<this.hist.length*.7&&this.cnt!==null)n=this.cnt;   /* đang chuyển, chưa rõ: giữ số cũ */
     if(n!==this.cnt){this.cnt=n;this.since=now;this.needChange=false;}
     if(!this.needChange&&n>0&&now-this.since>1200){this.needChange=true;if(!answer(n))this.since=now;}
   };
@@ -761,7 +780,9 @@ function mkFinger(p){
   F.draw=function(now){
     if(this.fallback){this.fallback.draw(now);return;}
     if(handLoading&&!handsM){label(ctx,"Đang chuẩn bị nhận ngón tay…",W/2,H*.75,26,"#fff","rgba(0,0,0,.6)");return;}
-    for(const h of handSets){ctx.fillStyle="rgba(255,207,74,.9)";for(const q of [4,8,12,16,20]){ctx.beginPath();ctx.arc(h[q].x,h[q].y,7,0,7);ctx.fill();}
+    for(const h of handSets){const fs=fingerState(h),on=[fs.thumb,...fs.up];
+      [4,8,12,16,20].forEach((q,k)=>{ctx.fillStyle=on[k]?"#2fd6a3":"rgba(160,160,170,.8)";ctx.beginPath();ctx.arc(h[q].x,h[q].y,on[k]?11:7,0,7);ctx.fill();
+        if(on[k]){ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.stroke();}});
       ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=3;for(const [a,b] of [[0,5],[5,9],[9,13],[13,17],[0,17],[5,8],[9,12],[13,16],[17,20],[0,1],[1,4]]){ctx.beginPath();ctx.moveTo(h[a].x,h[a].y);ctx.lineTo(h[b].x,h[b].y);ctx.stroke();}}
     if(this.cnt!==null&&handSets.length){
       const top=handSets.reduce((m,h)=>Math.min(m,...h.map(q=>q.y)),H),x=handSets.reduce((s,h)=>s+h[9].x,0)/handSets.length;
@@ -1054,8 +1075,8 @@ function mkLineup(C){
 /* ============ Hóa trang thám tử (vẽ lên hình thật của bé) ============ */
 const IMG={};
 for(const n of ["tt_mu","tt_kinh","tt_rau","tt_kinhlup","tt_hop"]){const im=new Image();im.onload=()=>{IMG[n]=im;};im.src=n+".png";}
-let HEAD=null,costume=1;   /* 0 tắt · 1 mũ + kính lúp · 2 thêm kính mắt và ria mép */
-try{const v=localStorage.getItem("tt_costume");if(v!==null)costume=+v;}catch(e){}
+let HEAD=null,costume=2;   /* 0 tắt · 1 mũ + kính lúp · 2 (mặc định) thêm kính mắt và ria mép */
+try{const v=localStorage.getItem("tt_costume2");if(v!==null)costume=+v;}catch(e){}
 function updateHead(P){
   const n=P[0],e1=P[2],e2=P[5];
   if(n.v<.5||e1.v<.4||e2.v<.4){if(HEAD&&performance.now()-HEAD.t>500)HEAD=null;return;}
@@ -1075,7 +1096,7 @@ function drawCostume(now){
   let drop=0;if(dress.t0){const t=(now-dress.t0)/750;if(t<1)drop=(1-easeOutBounce(clamp(t,0,1)))*H*.8;}
   ctx.save();ctx.translate(h.cx,h.cy);ctx.rotate(h.ang);
   const loc=p=>{const dx=p.x-h.cx,dy=p.y-h.cy,c=Math.cos(-h.ang),s=Math.sin(-h.ang);return {x:dx*c-dy*s,y:dx*s+dy*c};};
-  if(costume>=2&&!drop){
+  if(costume>=2&&drop<H*.05){
     const nz=loc(h.nose),mo=loc(h.mouth),mx=nz.x*.4+mo.x*.6,my=nz.y*.45+mo.y*.55;
     if(IMG.tt_rau){const w=u*.62,im=IMG.tt_rau;ctx.drawImage(im,mx-w/2,my-w*im.height/im.width/2,w,w*im.height/im.width);}
     else{ctx.fillStyle="#3b2412";for(const s of [-1,1]){ctx.beginPath();ctx.ellipse(mx+s*u*.11,my,u*.13,u*.05,s*-.25,0,7);ctx.fill();ctx.beginPath();ctx.arc(mx+s*u*.24,my-u*.035,u*.035,0,7);ctx.fill();}}
@@ -1104,17 +1125,26 @@ function drawCostume(now){
 }
 
 /* ============ Kính lúp trong tay bé ============ */
-let magHand="R",LENS=null;
+let magHand="R",LENS=null,LSM=null,swapT=0;
 function getLens(now){
   /* chỉ cầm kính lúp lúc đi soi dấu vết (hoặc đang ở bản đồ); vào bài toán thì buông kính, dùng bàn tay */
   if(MC&&!(MC.kind==="search"&&MC.sk==="soi"))return null;
   if(mode==="cam"){
-    if(!costume||!body||now-body.t>500)return null;
+    if(!costume||!body||now-body.t>500){LSM=null;return null;}
     const P=body.P,T=body.b.torso,cand=["L","R"].filter(k=>cursors[k]&&now-cursors[k].t<350);
-    if(!cand.length)return null;
-    if(cand.length===2){const o=magHand==="L"?"R":"L";if(!cand.includes(magHand)||cursors[o].y<cursors[magHand].y-T*.3)magHand=o;}else magHand=cand[0];
-    const c=cursors[magHand],w=P[magHand==="L"?15:16];
-    return {x:c.x,y:c.y,r:clamp(T*.36,30,110),ang:Math.atan2(w.y-c.y,w.x-c.x),hand:magHand};
+    /* mất tay một thoáng: giữ kính lúp ở chỗ cũ thay vì biến mất rồi nhảy lại */
+    if(!cand.length)return LSM&&now-LSM.t<450?LSM:null;
+    /* đổi tay cầm kính: tay kia phải cao hơn rõ rệt và liên tục 0,4 giây */
+    if(!cand.includes(magHand)){magHand=cand[0];LSM=null;}
+    else if(cand.length===2){const o=magHand==="L"?"R":"L";
+      if(cursors[o].y<cursors[magHand].y-T*.35){if(!swapT)swapT=now;else if(now-swapT>400){magHand=o;swapT=0;LSM=null;}}else swapT=0;}
+    const c=cursors[magHand],w=P[magHand==="L"?15:16],ang=Math.atan2(w.y-c.y,w.x-c.x),r=clamp(T*.36,30,110);
+    if(!LSM||LSM.hand!==magHand){LSM={x:c.x,y:c.y,r,ang,hand:magHand,t:now};return LSM;}
+    /* lọc rung: di chuyển nhỏ thì đi chậm (khử giật), di chuyển lớn thì bám nhanh */
+    const dd=Math.hypot(c.x-LSM.x,c.y-LSM.y),k=clamp(dd/(r*1.2),.18,.75);
+    LSM.x+=(c.x-LSM.x)*k;LSM.y+=(c.y-LSM.y)*k;LSM.r+=(r-LSM.r)*.15;
+    let da=ang-LSM.ang;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;LSM.ang+=da*.2;LSM.t=now;
+    return LSM;
   }
   const c=cursors.ptr;
   if(c&&now-c.t<6000&&MC&&MC.kind==="search"&&MC.sk==="soi")return {x:c.x,y:c.y,r:clamp(Math.min(W,H)*.09,40,84),ang:Math.PI*.3,hand:"ptr"};
@@ -1496,6 +1526,28 @@ function showClueCard(html,go,auto){
   const b=$("clue-go");if(b)b.onclick=()=>{initAudio();fire();};
   /* chơi bằng camera: tự sang bước tiếp (bé không phải chạy lại máy) */
   if(auto&&mode==="cam")clueTimer=setTimeout(fire,auto);
+  HUI.t0=performance.now();HUI.dw=new Map();
+  if(mode==="cam"&&card.querySelector("button,a.btn")){const t=document.createElement("p");t.className="hhint";t.textContent="✋ Giơ tay chỉ vào nút, giữ yên để chọn";card.appendChild(t);}
+}
+/* ---- điều khiển nút trên thẻ bằng bàn tay (camera) ----
+   Bàn tay hiện thành con trỏ ✋ nổi trên thẻ. Chỉ vào nút và giữ yên 1,2 giây → bấm. */
+const HUI={t0:0,dw:new Map(),cur:[]};
+function handUI(now,dt){
+  const box=$("clue"),on=mode==="cam"&&!box.hidden;
+  const cs=on?handCursors(now).filter(c=>c.cam):[];
+  while(HUI.cur.length<2){const d=document.createElement("div");d.className="hcur";d.textContent="✋";d.hidden=true;document.body.appendChild(d);HUI.cur.push(d);}
+  HUI.cur.forEach((d,i)=>{const c=cs[i];if(!c){d.hidden=true;return;}d.hidden=false;d.style.left=clamp(c.x,0,W)+"px";d.style.top=clamp(c.y,0,H)+"px";});
+  if(!on)return;
+  const btns=[...box.querySelectorAll("button,a.btn")].filter(b=>b.offsetParent),armed=now-HUI.t0>900,HOLD=1200;
+  const hov=new Set();
+  if(armed)for(const c of cs){for(const b of btns){const r=b.getBoundingClientRect();if(c.x>r.left-14&&c.x<r.right+14&&c.y>r.top-14&&c.y<r.bottom+14){hov.add(b);break;}}}
+  for(const b of btns){
+    let p=HUI.dw.get(b)||0;const was=p>0;
+    p=hov.has(b)?p+dt:Math.max(0,p-dt*2);HUI.dw.set(b,p);
+    if(!was&&p>0)sndPick();
+    b.classList.toggle("hhov",p>0);b.style.setProperty("--hp",Math.min(100,p/HOLD*100)+"%");
+    if(p>=HOLD){HUI.dw.set(b,0);HUI.t0=now;b.classList.remove("hhov");b.style.setProperty("--hp","0%");sndOk();b.click();break;}
+  }
 }
 
 /* ============ Chơi nhanh ============ */
@@ -1734,7 +1786,7 @@ $("c-act").onclick=()=>{if(MC&&MC.act&&!pz.locked)MC.act();};
 document.addEventListener("keydown",e=>{if((e.key===" "||e.key==="ArrowUp")&&MC&&MC.act&&!pz.locked){e.preventDefault();MC.act();}});
 const COSTUME_LAB=["🚫🎩","🎩","🎩👓"];
 $("b-costume").textContent=COSTUME_LAB[costume]||"🎩";
-$("b-costume").onclick=()=>{costume=(costume+1)%3;try{localStorage.setItem("tt_costume",costume);}catch(e){}$("b-costume").textContent=COSTUME_LAB[costume];toast(["Tắt hóa trang","Mũ thám tử + kính lúp","Thêm kính mắt và ria mép"][costume]);};
+$("b-costume").onclick=()=>{costume=(costume+1)%3;try{localStorage.setItem("tt_costume2",costume);}catch(e){}$("b-costume").textContent=COSTUME_LAB[costume];toast(["Tắt hóa trang","Mũ thám tử + kính lúp","Thêm kính mắt và ria mép"][costume]);};
 function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,1800);}
 $("b-voice").textContent=voiceOn?"🔊":"🔈";
 $("b-voice").onclick=()=>{voiceOn=!voiceOn;try{localStorage.setItem("tt_voice",voiceOn?"1":"0");}catch(e){}$("b-voice").textContent=voiceOn?"🔊":"🔈";if(!voiceOn)try{speechSynthesis.cancel();}catch(e){}};
@@ -1800,6 +1852,7 @@ function frame(now){
   if(MC&&inGame){MC.update(now,dt);MC.draw(now);}
   LENS=getLens(now);
   if(LENS)drawLens(LENS,now);
+  handUI(now,dt);
   if(mode==="cam"&&MC&&inGame&&MC.kind!=="search")for(const c of handCursors(now)){
     if(LENS&&c.id===LENS.hand)continue;
     ctx.fillStyle="rgba(255,207,74,.25)";ctx.beginPath();ctx.arc(c.x,c.y,24,0,7);ctx.fill();
