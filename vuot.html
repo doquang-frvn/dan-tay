@@ -219,6 +219,7 @@ body.focus #word,body.focus #banner{visibility:hidden}
 
 <script src="nhac.js"></script>
 <script src="giong.js?v=2"></script>
+<script src="gioihan.js"></script>
 <script>
 "use strict";
 /* ============ Từ vựng + giọng đọc ============ */
@@ -294,6 +295,9 @@ let consumed=0,HIGH=.33,holdJumpUntil=0,holdPeak=0,holdDuckUntil=0,lastPeakShow=
 let stage=1,stageQueue=[],stageTotal=1,stageDone=0,stageMiss=0,archSpawned=false,seriesId=0,seriesOk={};
 let phase="run",chTarget=10,chCount=0,chDeadline=0,chDur=1,medalStart=0,medalType="g",lostPause=false,pausedAt=0;
 let runMedals=[],cheer=0,maxStage=1;
+/* mỗi chặng một bầu trời: ban ngày → hoàng hôn → ban đêm → tuyết rơi (đổi dần 2 giây) */
+const SKY_TEN=["Ban ngày","Hoàng hôn","Ban đêm đầy sao","Tuyết rơi"];
+let skyFrom=0,skyTo=0,skyT=0,ghPause=false,ghAt=0;
 let cabinet={g:0,s:0,b:0};
 try{Object.assign(cabinet,JSON.parse(localStorage.getItem("vuot_medals")||"{}"));}catch(e){}
 const MEDAL={g:{e:"🥇",n:"Vàng",c:["#fff6c2","#ffcd3c","#b8790d"],pts:100},
@@ -514,7 +518,7 @@ function nextStage(now){
   Nhac.key(stage-1);
   buildStage(stage);updateSpeedHud();
   lastSpawn=now-Math.max(1000,2500/speed)+1300;
-  toast("Chặng "+stage+" — cố lên!");
+  {const k=(stage-1)%4;if(k!==skyTo){skyFrom=skyTo;skyTo=k;skyT=now;}toast("Chặng "+stage+" · "+SKY_TEN[k]+" — cố lên!");}
 }
 function renderShelf(popNew){
   const el=$("medals");
@@ -549,6 +553,7 @@ function gameOver(){
   setTimeout(()=>Nhac.cheer(actx,runMedals.length?2:1),600);
 }
 function resetGame(){
+  skyFrom=skyTo=0;skyT=0;ghPause=false;
   obstacles=[];confetti=[];pops=[];score=0;hearts=3;
   speed=1;maxSpeed=1;combo=0;bestCombo=0;words=0;boost=0;shake=0;
   stage=1;maxStage=1;runMedals=[];renderShelf();seriesOk={};HIGH=.33;consumed=M.id;
@@ -785,6 +790,27 @@ function drawCrowd(now,hor){
     }
   }
 }
+/* trọng số từng kiểu trời đang hiện (chuyển mờ dần) */
+function skyW(now){const f=Math.min(1,(now-skyT)/2000),w=[0,0,0,0];w[skyFrom]+=1-f;w[skyTo]+=f;return w;}
+function drawSkyMood(now,hor){
+  const w=skyW(now);
+  if(w[1]>0){const g=ctx.createLinearGradient(0,0,0,hor);g.addColorStop(0,"rgba(120,40,120,"+.55*w[1]+")");g.addColorStop(1,"rgba(255,120,50,"+.6*w[1]+")");ctx.fillStyle=g;ctx.fillRect(0,0,W,hor);
+    ctx.fillStyle="rgba(255,190,90,"+.9*w[1]+")";ctx.beginPath();ctx.arc(W*.72,hor*.86,hor*.16,0,7);ctx.fill();}
+  if(w[2]>0){ctx.fillStyle="rgba(8,12,48,"+.78*w[2]+")";ctx.fillRect(0,0,W,hor);
+    for(let i=0;i<70;i++){const x=(i*137.5)%W,y=(i*71.3)%(hor*.9),tw=.5+.5*Math.sin(now/300+i*1.7);ctx.fillStyle="rgba(255,255,255,"+(.35+.6*tw)*w[2]+")";ctx.fillRect(x,y,2,2);}
+    ctx.fillStyle="rgba(255,248,210,"+w[2]+")";ctx.beginPath();ctx.arc(W*.8,hor*.3,hor*.12,0,7);ctx.fill();
+    ctx.fillStyle="rgba(8,12,48,"+w[2]+")";ctx.beginPath();ctx.arc(W*.8+hor*.05,hor*.27,hor*.11,0,7);ctx.fill();}
+  if(w[3]>0){ctx.fillStyle="rgba(205,222,240,"+.6*w[3]+")";ctx.fillRect(0,0,W,hor);}
+}
+/* phủ màu cả mặt đất theo trời + tuyết bay trên toàn màn hình */
+function drawGroundMood(now){
+  const w=skyW(now),hor=HOR();
+  if(w[1]>0){ctx.fillStyle="rgba(255,110,50,"+.12*w[1]+")";ctx.fillRect(0,hor,W,H-hor);}
+  if(w[2]>0){ctx.fillStyle="rgba(10,16,60,"+.32*w[2]+")";ctx.fillRect(0,hor,W,H-hor);}
+  if(w[3]>0){ctx.fillStyle="rgba(235,242,255,"+.16*w[3]+")";ctx.fillRect(0,hor,W,H-hor);
+    for(let i=0;i<90;i++){const sp=.025+(i%5)*.01,x=((i*97.31)%W+Math.sin(now/900+i)*24+W)%W,y=((i*53.7)+now*sp)%H,r=1.5+(i%4);
+      ctx.fillStyle="rgba(255,255,255,"+.75*w[3]+")";ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}}
+}
 function quad(x1,y1,x2,y2,x3,y3,x4,y4){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineTo(x3,y3);ctx.lineTo(x4,y4);ctx.closePath();ctx.fill();}
 function drawRoad(now){
   const hor=HOR();
@@ -797,6 +823,7 @@ function drawRoad(now){
     sky.addColorStop(0,"#3a6fd8");sky.addColorStop(1,"#ffc48a");
     ctx.fillStyle=sky;ctx.fillRect(0,0,W,hor);
   }
+  drawSkyMood(now,hor);
   const glow=ctx.createRadialGradient(W/2,hor,2,W/2,hor,W*.45);
   glow.addColorStop(0,"rgba(255,226,160,.55)");glow.addColorStop(1,"rgba(255,226,160,0)");
   ctx.fillStyle=glow;ctx.fillRect(0,hor-H*.16,W,H*.24);
@@ -1049,11 +1076,11 @@ function frame(now){
     if(gone&&!lostPause){lostPause=true;pausedAt=now;$("lost").hidden=false;}
     else if(!gone&&lostPause){lostPause=false;const d=now-pausedAt;lastSpawn+=d;chDeadline+=d;$("lost").hidden=true;}
   }
-  const live=playing&&!lostPause;
-  const roll=!playing?0:lostPause?0:phase==="run"?1:phase==="challenge"?.45:.3;
+  const live=playing&&!lostPause&&!ghPause;
+  const roll=!playing?0:lostPause||ghPause?0:phase==="run"?1:phase==="challenge"?.45:.3;
   if(mode)roadOffset=(roadOffset+dt*.00042*Math.max(1,speed)*roll)%1;
   cheer=Math.max(0,cheer-dt/1400);
-  if(mode)drawRoad(now);
+  if(mode){drawRoad(now);drawGroundMood(now);}
   if(live&&phase==="run"){
     const gap=Math.max(1000,2500/speed);
     if(stageQueue.length&&now-lastSpawn>gap)spawnEntry(stageQueue.shift(),now);
@@ -1121,6 +1148,9 @@ function toast(t){
   $("toast").textContent=t;$("toast").hidden=false;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2400);
 }
+GioiHan.init({isPlaying:()=>playing&&!lostPause&&phase!=="medal",
+  pause(){if(!playing||ghPause)return;ghPause=true;ghAt=performance.now();Nhac.stop&&Nhac.stop();},
+  resume(){if(!ghPause)return;const d=performance.now()-ghAt;lastSpawn+=d;chDeadline+=d;ghPause=false;if(actx){Nhac.play(actx,"vuot");Nhac.key(stage-1);}}});
 function showErr(msg){const e=$("err");e.textContent=msg;e.hidden=false;$("b-cam").disabled=false;$("b-cam").textContent="Thử bật camera lại";}
 $("b-again").onclick=()=>{
   initAudio();

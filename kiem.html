@@ -106,6 +106,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 <script src="nhac.js"></script>
 <script src="giong.js?v=2"></script>
 <script src="canh.js"></script>
+<script src="gioihan.js"></script>
 <script>
 "use strict";
 /* ============ Từ vựng ============ */
@@ -213,6 +214,7 @@ function killMonster(m,how){
   if(how==="web"){m.wrapped=true;m.wt=34;score+=15;}
   else{m.dead=true;score+=10;}
   level=Math.floor(score/50);
+  {const k=Math.floor(level/2)%4;if(KIEM_SC[k]!==Canh.cur("kiem")){Canh.use("kiem",KIEM_SC[k]);toast("✨ Thế giới mới: "+KIEM_TEN[k]+"!");if(actx)Nhac.cheer(actx,2);}}
   $("score").textContent=score;
   Nhac.level(1+Math.min(2,Math.floor(level/2)));   /* càng nhiều điểm nhạc càng dồn dập */
   burst(m.x,m.y,m.c,22);zap(m.x,m.y);sndKill();
@@ -236,7 +238,11 @@ function gameOver(){
   $("best").textContent=best?("Kỷ lục trên máy này: "+best+" điểm"):"";
   Nhac.stop();Nhac.jingle();
 }
+/* cứ 2 cấp (100 điểm) đổi một thế giới: lâu đài → núi lửa → hang băng → vũ trụ */
+const KIEM_SC=["kiem","kiem_nuilua","kiem_bang","kiem_vutru"],KIEM_TEN=["Lâu đài","Núi lửa","Hang băng","Vũ trụ"];
+Canh.use("kiem","kiem");
 function resetGame(){
+  Canh.use("kiem","kiem");
   monsters=[];webs=[];particles=[];bolts=[];score=0;hearts=3;level=0;lastSpawn=0;
   $("score").textContent="0";$("hearts").textContent="♥♥♥";
   $("over").hidden=true;playing=true;
@@ -493,14 +499,15 @@ function frame(now){
     ctx.restore();
     /* cảnh 3D: lớp sau phủ quanh bé (khoét vùng người để bé luôn rõ nét), lớp trước nhòe ở mép */
     Canh.updateMask(video,now,mirror,W,H);
-    {const m=Canh.hasMask();Canh.back(ctx,W,H,"kiem",{alpha:m?.62:.3,dim:.28,useMask:true});
+    {const m=Canh.hasMask();Canh.backT(ctx,W,H,"kiem",{alpha:m?.62:.3,dim:.28,useMask:true});
      if(!m){ctx.fillStyle="rgba(10,12,26,.22)";ctx.fillRect(0,0,W,H);}
-     Canh.front(ctx,W,H,"kiem",{alpha:.9});}
+     Canh.frontT(ctx,W,H,"kiem",{alpha:.9});}
     if(landmarker&&video.currentTime!==lastVideoTime&&!document.hidden){
       lastVideoTime=video.currentTime;
       try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
     }
   }
+  if(mode==="touch"){Canh.backT(ctx,W,H,"kiem",{alpha:1,sharp:true,dim:.15});Canh.frontT(ctx,W,H,"kiem",{alpha:.85});}
   if(playing){
     /* sinh quái */
     const gap=Math.max(1100,2600-level*180);
@@ -573,6 +580,8 @@ function toast(t){
   $("toast").textContent=t;$("toast").hidden=false;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2600);
 }
+let ghP=false;
+GioiHan.init({isPlaying:()=>playing,pause(){if(!playing)return;ghP=true;playing=false;Nhac.stop();},resume(){if(!ghP)return;ghP=false;playing=true;if(actx)Nhac.play(actx,"kiem");}});
 function enter(m){
   mode=m;$("start").hidden=true;$("hud").hidden=false;resetGame();
   if(m==="touch")toast("Quẹt ngón tay qua quái để chém. Chạm nhanh 2 lần để bắn tơ.");

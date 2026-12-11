@@ -224,6 +224,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 <script src="giong.js?v=2"></script>
 <script src="toan-de.js"></script>
 <script src="canh.js"></script>
+<script src="gioihan.js"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -1290,6 +1291,8 @@ function giveHint(){
 
 /* ============ Vụ án ============ */
 function caseKey(t,g){return t+"-"+g;}
+/* giới hạn giờ: tính giờ khi đang phá án / chơi nhanh, nghỉ khi đang ở bản đồ */
+GioiHan.init({isPlaying:()=>!!game&&$("map").hidden});
 function startCase(topicId,grade){
   const C=TT.buildCase(topicId,grade);C.elim=new Set();
   C.search=TT.shuffle(["soi","di","cui","nhay"]).concat(TT.shuffle(["soi","di"]));

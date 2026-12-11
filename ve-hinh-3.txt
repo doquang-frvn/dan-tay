@@ -1,0 +1,186 @@
+========================================================
+   ĐỢT VẼ 3 — CẢNH ĐỔI LUÂN PHIÊN (chơi lâu đỡ chán)
+   https://doquang-frvn.github.io/dan-tay/
+   16 hình: 8 cảnh mới × 2 lớp (lớp sau + lớp trước)
+========================================================
+
+DÙNG ĐỂ LÀM GÌ
+- Bắn Muỗi: mỗi ván 60 giây đổi cảnh: phòng ngủ (đã có) → vườn đêm
+  đom đóm → nhà bếp → lều cắm trại.
+- Kiếm Ánh Sáng: cứ 100 điểm đổi thế giới: lâu đài (đã có) → núi
+  lửa → hang băng → vũ trụ.
+- Đàn Tay: cứ 3 phút đánh đàn đổi sân khấu: phòng hòa nhạc (đã có)
+  → bãi biển hoàng hôn → rừng cổ tích.
+- Nhảy Theo Video tự phủ màu khác lên sân khấu neon (đã có), không
+  cần vẽ thêm.
+Hiện game đang dùng hình em vẽ tạm cho 8 cảnh này. Anh vẽ xong cảnh
+nào gửi cảnh đó, em thay vào.
+
+CÁCH LÀM (giống đợt 2)
+1. Tốt nhất: mở lại đúng cuộc trò chuyện ChatGPT đã vẽ đợt 2 và dán
+   tiếp các prompt dưới đây (nét vẽ sẽ đồng bộ với các cảnh cũ).
+   Nếu không còn, mở cuộc trò chuyện mới, dán "TIN NHẮN MỞ ĐẦU A"
+   trước rồi mới dán từng prompt.
+2. Tải từng ảnh về, đặt ĐÚNG TÊN FILE ghi kèm.
+3. Gom vào 1 file zip gửi em.
+Lưu ý như cũ: lớp trước phải TRONG SUỐT Ở GIỮA; không vẽ người.
+
+
+--------------------------------------------------------
+TIN NHẮN MỞ ĐẦU A — CẢNH (dán trước tiên)
+--------------------------------------------------------
+I need a set of 2D game background illustrations for a children's
+camera game. A real child (from the webcam) will stand in the
+MIDDLE of the screen, and these images are layered around them.
+Keep ONE consistent style for every image: colorful storybook
+cartoon, soft painterly 2.5D look, bold simple shapes, strong warm
+and cool lighting, big readable forms (the game will blur them,
+so avoid tiny details). Landscape 1536x1024. Absolutely NO people,
+NO characters, NO animals, NO text, NO logos, NO frame.
+There are two kinds of images:
+ (1) "BACK" layer: a full scene, no transparency. Keep the CENTER
+     of the image (middle 40% of the width) open and uncluttered,
+     with floor/ground in the lower part, because the child stands
+     there. Floor/horizon line around 70% of the height.
+ (2) "FRONT" layer: PNG with alpha transparency. ONLY large
+     foreground objects very close to the viewer, entering from the
+     LEFT and RIGHT edges and along the TOP and BOTTOM borders,
+     partly cut off by the image edges, like looking at the scene
+     through them. The CENTER 60% of the image must be COMPLETELY
+     EMPTY and TRANSPARENT. No sky, no floor fill, no background.
+Confirm you understand, then wait for my list.
+
+
+
+========================================================
+B1. BẮN MUỖI — VƯỜN ĐÊM ĐOM ĐÓM
+========================================================
+
+--- 1 --- lưu tên: canh_nhen_vuon_sau.png
+BACK layer: a backyard garden at night. Deep teal-blue sky with a
+big soft moon on the upper right and stars, dark round trees and
+bushes at the sides, a low wooden picket fence across the middle,
+hundreds of glowing yellow-green fireflies floating in the air,
+short grass in the lower part. Center stays an open lawn.
+
+--- 2 --- lưu tên: canh_nhen_vuon_truoc.png
+FRONT layer (transparent PNG, empty center): big dark-green leaves
+and tall grass blades entering from the LEFT and RIGHT edges, a few
+large glowing fireflies very close to the viewer near the TOP
+corners, flower stems along the BOTTOM border.
+
+========================================================
+B2. BẮN MUỖI — NHÀ BẾP BAN ĐÊM
+========================================================
+
+--- 3 --- lưu tên: canh_nhen_bep_sau.png
+BACK layer: a cozy family kitchen at night. Cream cabinets along
+the upper wall, a window with the moon in the middle-top, a long
+wooden counter across the middle, a tall white fridge on the right,
+a warm pendant light glow, tiled floor in the lower part. Center
+stays open floor in front of the counter.
+
+--- 4 --- lưu tên: canh_nhen_bep_truoc.png
+FRONT layer (transparent PNG, empty center): two hanging pendant
+lamps coming down from the TOP edge, a bowl of colorful fruit at the
+BOTTOM-LEFT corner, a clay jar with wooden spoons at the
+BOTTOM-RIGHT corner, the edge of a wooden table along the BOTTOM.
+
+========================================================
+B3. BẮN MUỖI — LỀU CẮM TRẠI TRONG RỪNG
+========================================================
+
+--- 5 --- lưu tên: canh_nhen_rung_sau.png
+BACK layer: a forest camping site at night. Navy sky full of stars,
+dark pine tree silhouettes all around, an orange glowing tent on the
+left, a small crackling campfire on the right with warm light on the
+ground, a forest clearing floor in the lower part. Center stays an
+open clearing.
+
+--- 6 --- lưu tên: canh_nhen_rung_truoc.png
+FRONT layer (transparent PNG, empty center): dark pine branches
+reaching in from the TOP-LEFT and TOP-RIGHT corners, ferns and
+bushes along the BOTTOM corners, a few big glowing orange embers
+floating near the edges.
+
+========================================================
+B4. KIẾM ÁNH SÁNG — NÚI LỬA
+========================================================
+
+--- 7 --- lưu tên: canh_kiem_nuilua_sau.png
+BACK layer: a fantasy volcano land. A big dark volcano in the
+distance with bright orange lava flowing down, glowing red-orange
+sky with smoke clouds, dark rocky hills, a cracked rocky ground with
+glowing lava cracks in the lower part. Center stays open rocky
+ground.
+
+--- 8 --- lưu tên: canh_kiem_nuilua_truoc.png
+FRONT layer (transparent PNG, empty center): sharp black volcanic
+rocks with glowing orange edges at the BOTTOM-LEFT and BOTTOM-RIGHT
+corners, drifting glowing ember sparks near the LEFT and RIGHT
+edges, a curl of dark smoke along the TOP-RIGHT corner.
+
+========================================================
+B5. KIẾM ÁNH SÁNG — HANG BĂNG
+========================================================
+
+--- 9 --- lưu tên: canh_kiem_bang_sau.png
+BACK layer: a giant ice cave. Huge blue and white ice crystal
+pillars at the sides, a glowing cyan light in the depth of the cave,
+sparkling frost, a smooth icy floor with reflections in the lower
+part. Center stays an open icy floor.
+
+--- 10 --- lưu tên: canh_kiem_bang_truoc.png
+FRONT layer (transparent PNG, empty center): a row of shiny icicles
+hanging along the TOP border, big translucent ice crystals rising
+from the BOTTOM-LEFT and BOTTOM-RIGHT corners, a few snowflake
+sparkles near the edges.
+
+========================================================
+B6. KIẾM ÁNH SÁNG — VŨ TRỤ
+========================================================
+
+--- 11 --- lưu tên: canh_kiem_vutru_sau.png
+BACK layer: outer space adventure. Deep purple-blue space with a
+colorful nebula, many stars, a ringed planet on the upper right, a
+small blue planet on the left, a flat moon-like platform with soft
+craters in the lower part. Center stays open platform.
+
+--- 12 --- lưu tên: canh_kiem_vutru_truoc.png
+FRONT layer (transparent PNG, empty center): large grey asteroids
+floating at the BOTTOM-LEFT and BOTTOM-RIGHT corners, a smaller
+asteroid at the TOP-RIGHT corner, glittering star dust near the
+LEFT and RIGHT edges.
+
+========================================================
+B7. ĐÀN TAY — SÂN KHẤU BÃI BIỂN HOÀNG HÔN
+========================================================
+
+--- 13 --- lưu tên: canh_dantay_bien_sau.png
+BACK layer: a beach concert at sunset. Pink-orange-purple sunset
+sky, a big glowing sun touching the sea, calm sea with golden
+reflections, two coconut palm trees at the left and right with a
+string of warm bulb lights between them, a sandy beach in the lower
+part. Center stays open sand.
+
+--- 14 --- lưu tên: canh_dantay_bien_truoc.png
+FRONT layer (transparent PNG, empty center): big palm leaves hanging
+from the TOP-LEFT and TOP-RIGHT corners, dark silhouettes of a
+cheering crowd's raised hands along the BOTTOM border (shapes only,
+no faces), a few warm glowing bulbs near the TOP edge.
+
+========================================================
+B8. ĐÀN TAY — RỪNG CỔ TÍCH
+========================================================
+
+--- 15 --- lưu tên: canh_dantay_rung_sau.png
+BACK layer: an enchanted fairy-tale forest at dusk. Tall old trees
+at the sides, soft light rays falling from above, glowing colorful
+mushrooms on the ground, floating sparkles, a mossy clearing in the
+lower part. Center stays an open clearing like a natural stage.
+
+--- 16 --- lưu tên: canh_dantay_rung_truoc.png
+FRONT layer (transparent PNG, empty center): hanging vines along the
+TOP border, big glowing pink and cyan mushrooms at the BOTTOM-LEFT
+and BOTTOM-RIGHT corners, large leaves entering from the LEFT and
+RIGHT edges, a few glowing sparkles near the edges.

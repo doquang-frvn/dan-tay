@@ -14,6 +14,7 @@
 "use strict";
 const IMG={},LOW={};let lowN=0;
 function load(k){
+  for(const t in TINT)if(k.indexOf(t+"_")===0)k=TINT[t][0]+k.slice(t.length);
   if(k in IMG)return;IMG[k]=null;
   const im=new Image();im.onload=()=>{IMG[k]=im;for(const c in LOW)if(c.indexOf(k+"|")===0)delete LOW[c];};im.src="canh_"+k+".png";
 }
@@ -193,6 +194,102 @@ const SC={
     x.fillStyle=lin(x,h*.78,h,["rgba(150,130,255,0)","rgba(150,130,255,.35)"]);x.fillRect(0,h*.78,w,h*.22);
     bokeh(x,w,h,["rgba(120,220,255,.6)","rgba(180,140,255,.55)","rgba(255,255,255,.4)"],18,101);
   }],
+
+  /* ---- Bắn Muỗi: vườn đêm đom đóm ---- */
+  nhen_vuon:[(x,w,h)=>{
+    fill(x,lin(x,0,h,["#061a2a","#0d3340","#1a4a3a"]),w,h);stars(x,w,h,80,31,.45);circ(x,"#fff4cc",w*.8,h*.16,h*.05);glow(x,w*.8,h*.16,h*.16,"rgba(255,240,190,.3)");
+    for(const [tx,sc] of [[.08,1.1],[.3,.7],[.72,.8],[.92,1.2]]){rr(x,"#0b1e18",w*tx-w*.008*sc,h*(.52-.2*sc),w*.016*sc,h*.3*sc,2);circ(x,"#10302a",w*tx,h*(.46-.2*sc),w*.07*sc);}
+    x.fillStyle="#0e2620";for(let k=0;k<30;k++)x.fillRect(w*k/30,h*.66,w*.008,h*.08);x.fillRect(0,h*.68,w,h*.01);
+    rr(x,"#123128",0,h*.74,w,h*.26,0);
+    const R=rnd(37);for(let k=0;k<40;k++){const fx=R()*w,fy=h*(.3+R()*.55);glow(x,fx,fy,h*.025,"rgba(220,255,120,.8)");circ(x,"#f4ffb0",fx,fy,Math.max(1,h*.004));}
+  },(x,w,h)=>{
+    leaves(x,w*.03,h*.05,w*.2,["#0a2416","#123a22","#071a10"],34,41);leaves(x,w*.97,h*.04,w*.2,["#0a2416","#123a22","#071a10"],34,43);
+    leaves(x,w*.04,h*.98,w*.22,["#0e2e1a","#164426"],28,47);leaves(x,w*.95,h*.98,w*.22,["#0e2e1a","#164426"],28,49);
+    bokeh(x,w,h,["rgba(220,255,120,.6)","rgba(180,255,160,.45)"],18,51);
+  }],
+  /* ---- Bắn Muỗi: nhà bếp ban đêm ---- */
+  nhen_bep:[(x,w,h)=>{
+    fill(x,lin(x,0,h,["#1c3a44","#24505a","#2c5a60"]),w,h);
+    rr(x,"#0e1e34",w*.4,h*.1,w*.2,h*.28,6);stars(x,w,h,20,57,.35);circ(x,"#fff4cc",w*.55,h*.18,h*.035);x.strokeStyle="#e8e2d0";x.lineWidth=Math.max(1,w*.006);x.strokeRect(w*.4,h*.1,w*.2,h*.28);
+    for(let k=0;k<5;k++)rr(x,"#e8d8b8",w*(.04+k*.07),h*.08,w*.06,h*.22,3);for(let k=0;k<4;k++)rr(x,"#e8d8b8",w*(.66+k*.08),h*.08,w*.07,h*.22,3);
+    rr(x,"#d8d0c0",0,h*.5,w,h*.04,0);rr(x,"#c9a27a",0,h*.54,w,h*.2,0);for(let k=0;k<9;k++)rr(x,"rgba(0,0,0,.15)",w*k/9+2,h*.56,w/9-6,h*.16,3);
+    rr(x,"#e6ecf0",w*.84,h*.2,w*.12,h*.54,6);glow(x,w*.3,h*.5,h*.15,"rgba(255,210,140,.45)");rr(x,"#2a3a40",0,h*.74,w,h*.26,0);
+  },(x,w,h)=>{
+    for(const [px,s] of [[.08,1],[.18,.75]]){x.strokeStyle="#2a2a30";x.lineWidth=2;x.beginPath();x.moveTo(w*px,0);x.lineTo(w*px,h*.1*s);x.stroke();circ(x,"#7a5a3a",w*px,h*.16*s,w*.04*s);circ(x,"#3a2a1a",w*px,h*.16*s,w*.028*s);}
+    rr(x,"#b0805a",-w*.02,h*.86,w*1.04,h*.16,6);
+    circ(x,"#e8e0d0",w*.12,h*.86,w*.07);for(const [fx,c] of [[.08,"#e23c4e"],[.12,"#ffb547"],[.16,"#7dd35b"]])circ(x,c,w*fx,h*.82,w*.025);
+    rr(x,"#7a4a2a",w*.84,h*.72,w*.08,h*.16,8);glow(x,w*.88,h*.7,h*.1,"rgba(255,220,160,.5)");
+    bokeh(x,w,h,["rgba(255,220,160,.5)","rgba(200,240,255,.4)"],12,59);
+  }],
+  /* ---- Bắn Muỗi: lều cắm trại trong rừng ---- */
+  nhen_rung:[(x,w,h)=>{
+    fill(x,lin(x,0,h,["#070d24","#141c40","#1e2a46"]),w,h);stars(x,w,h,160,61,.55);
+    const R=rnd(63);for(let k=0;k<16;k++){const tx=R()*w,th=h*(.25+R()*.25),tw=w*(.04+R()*.04);poly(x,"#0b1424",[[tx,h*.72-th],[tx-tw,h*.72],[tx+tw,h*.72]]);}
+    rr(x,"#121a24",0,h*.72,w,h*.28,0);
+    poly(x,"#e8823a",[[w*.22,h*.44],[w*.1,h*.76],[w*.34,h*.76]]);poly(x,"#ffb36a",[[w*.22,h*.5],[w*.19,h*.76],[w*.25,h*.76]]);glow(x,w*.22,h*.66,h*.18,"rgba(255,170,80,.5)");
+    glow(x,w*.66,h*.78,h*.22,"rgba(255,140,40,.6)");poly(x,"#ffcf4a",[[w*.66,h*.68],[w*.64,h*.79],[w*.68,h*.79]]);poly(x,"#ff7a2a",[[w*.655,h*.72],[w*.635,h*.79],[w*.685,h*.79]]);
+  },(x,w,h)=>{
+    for(const [cx,dir] of [[0,1],[w,-1]]){for(let k=0;k<5;k++){const y=h*(.02+k*.05);poly(x,"#06140c",[[cx,y],[cx+dir*w*(.26-k*.03),y+h*.08],[cx,y+h*.12]]);}}
+    leaves(x,w*.05,h*.98,w*.2,["#0a2014","#10301c"],26,67);leaves(x,w*.95,h*.98,w*.2,["#0a2014","#10301c"],26,69);
+    bokeh(x,w,h,["rgba(255,160,60,.6)","rgba(255,210,120,.5)"],16,71);
+  }],
+  /* ---- Kiếm: núi lửa ---- */
+  kiem_nuilua:[(x,w,h)=>{
+    fill(x,lin(x,0,h,["#2a0606","#6a1a0a","#b8401a"]),w,h);
+    poly(x,"#2a0e08",[[w*.35,h*.72],[w*.5,h*.18],[w*.56,h*.18],[w*.72,h*.72]]);glow(x,w*.53,h*.18,h*.2,"rgba(255,140,40,.8)");
+    x.strokeStyle="#ff7a1a";x.lineWidth=Math.max(2,w*.008);x.beginPath();x.moveTo(w*.52,h*.2);x.quadraticCurveTo(w*.48,h*.45,w*.42,h*.72);x.moveTo(w*.54,h*.2);x.quadraticCurveTo(w*.6,h*.5,w*.66,h*.72);x.stroke();
+    poly(x,"#1a0804",[[0,h*.72],[w*.2,h*.6],[w*.35,h*.72],[w*.75,h*.72],[w*.9,h*.58],[w,h*.7],[w,h],[0,h]]);
+    x.fillStyle="rgba(255,110,30,.5)";x.beginPath();x.moveTo(w*.3,h);x.quadraticCurveTo(w*.45,h*.82,w*.55,h*.76);x.quadraticCurveTo(w*.6,h*.85,w*.7,h);x.fill();
+  },(x,w,h)=>{
+    for(const [cx,s] of [[.04,1],[.96,1.1]]){poly(x,"#120604",[[w*(cx-.08*s),h],[w*(cx-.03*s),h*(1-.3*s)],[w*(cx+.02*s),h*(1-.22*s)],[w*(cx+.07*s),h]]);glow(x,w*cx,h*.95,h*.15,"rgba(255,90,20,.6)");}
+    bokeh(x,w,h,["rgba(255,140,40,.6)","rgba(255,90,30,.55)","rgba(255,220,120,.45)"],20,73);
+  }],
+  /* ---- Kiếm: hang băng ---- */
+  kiem_bang:[(x,w,h)=>{
+    fill(x,lin(x,0,h,["#0a1a3a","#1a4a7a","#4a8ab8"]),w,h);
+    for(let k=0;k<9;k++){const cx=w*(.05+k*.11);poly(x,k%2?"rgba(200,240,255,.5)":"rgba(140,210,255,.55)",[[cx-w*.04,h*.75],[cx,h*(.3+(k%3)*.08)],[cx+w*.04,h*.75]]);}
+    glow(x,w*.5,h*.45,h*.35,"rgba(200,240,255,.35)");rr(x,"#bfe2f4",0,h*.74,w,h*.26,0);x.fillStyle="rgba(255,255,255,.4)";for(let k=0;k<8;k++)x.fillRect(w*k/8,h*.76,w*.06,h*.005);
+  },(x,w,h)=>{
+    for(let k=0;k<14;k++){const cx=w*k/13,len=h*(.08+((k*7)%5)*.035);poly(x,"rgba(220,245,255,.9)",[[cx-w*.022,0],[cx+w*.022,0],[cx,len]]);}
+    for(const [cx,s] of [[.05,1],[.94,1.1]])poly(x,"#9ad8ff",[[w*(cx-.05*s),h],[w*(cx-.01*s),h*(1-.3*s)],[w*(cx+.04*s),h]]);
+    bokeh(x,w,h,["rgba(255,255,255,.55)","rgba(180,230,255,.5)"],20,79);
+  }],
+  /* ---- Kiếm: vũ trụ ---- */
+  kiem_vutru:[(x,w,h)=>{
+    fill(x,lin(x,0,h,["#030414","#0a0a2a","#140a30"]),w,h);stars(x,w,h,260,83,1);
+    glow(x,w*.3,h*.35,h*.4,"rgba(180,80,255,.35)");glow(x,w*.65,h*.3,h*.35,"rgba(255,80,160,.3)");glow(x,w*.5,h*.55,h*.3,"rgba(60,160,255,.25)");
+    circ(x,"#e8a64a",w*.82,h*.24,h*.09);x.strokeStyle="rgba(255,220,160,.7)";x.lineWidth=Math.max(2,h*.012);x.beginPath();x.ellipse(w*.82,h*.24,h*.16,h*.04,-.3,0,7);x.stroke();
+    circ(x,"#4a8ae8",w*.14,h*.7,h*.06);rr(x,"#1a1430",0,h*.8,w,h*.2,0);
+  },(x,w,h)=>{
+    for(const [cx,cy,r] of [[.04,.92,.1],[.95,.9,.12],[.92,.08,.06]]){circ(x,"#2a2438",w*cx,h*cy,w*r);circ(x,"#3a3248",w*cx-w*r*.3,h*cy-w*r*.3,w*r*.4);}
+    bokeh(x,w,h,["rgba(255,255,255,.5)","rgba(200,140,255,.5)","rgba(120,200,255,.45)"],20,89);
+  }],
+  /* ---- Đàn Tay: sân khấu bãi biển hoàng hôn ---- */
+  dantay_bien:[(x,w,h)=>{
+    fill(x,lin(x,0,h,["#3a2a6a","#e86a6a","#ffc070"]),w,h);circ(x,"#ffe0a0",w*.5,h*.5,h*.12);glow(x,w*.5,h*.5,h*.3,"rgba(255,220,150,.5)");
+    rr(x,"#2a5a8a",0,h*.55,w,h*.2,0);x.fillStyle="rgba(255,220,160,.5)";for(let k=0;k<10;k++)x.fillRect(w*(.42+((k*13)%7)*.025),h*(.57+k*.015),w*.06,h*.004);
+    rr(x,"#e8c88a",0,h*.74,w,h*.26,0);
+    for(const [px,dir] of [[.1,1],[.9,-1]]){x.strokeStyle="#3a2414";x.lineWidth=Math.max(3,w*.012);x.beginPath();x.moveTo(w*px,h*.76);x.quadraticCurveTo(w*(px+dir*.03),h*.5,w*(px+dir*.01),h*.3);x.stroke();leaves(x,w*(px+dir*.01),h*.3,w*.12,["#1a3a20","#24502a"],12,91+px*10);}
+    x.strokeStyle="rgba(255,255,255,.6)";x.lineWidth=1;x.beginPath();x.moveTo(w*.12,h*.32);x.quadraticCurveTo(w*.5,h*.42,w*.88,h*.32);x.stroke();for(let k=0;k<12;k++){const t=k/11;glow(x,w*(.12+.76*t),h*(.32+.4*t*(1-t)*.25),h*.025,"rgba(255,230,150,.9)");}
+  },(x,w,h)=>{
+    leaves(x,w*.02,h*.04,w*.24,["#14301a","#1e4424","#0e2412"],30,97);leaves(x,w*.98,h*.05,w*.24,["#14301a","#1e4424","#0e2412"],30,99);
+    crowd(x,w,h,"#1a0e1a",101,true);
+    bokeh(x,w,h,["rgba(255,220,150,.55)","rgba(255,160,140,.5)"],16,103);
+  }],
+  /* ---- Đàn Tay: rừng cổ tích ---- */
+  dantay_rung:[(x,w,h)=>{
+    fill(x,lin(x,0,h,["#0a1a2a","#123a3a","#1a4a3a"]),w,h);
+    for(let k=0;k<4;k++){x.save();x.globalCompositeOperation="lighter";x.fillStyle=lin(x,0,h,["rgba(180,255,220,.18)","rgba(180,255,220,0)"]);x.beginPath();const sx=w*(.2+k*.2);x.moveTo(sx-w*.02,0);x.lineTo(sx+w*.02,0);x.lineTo(sx+w*.1,h);x.lineTo(sx-w*.06,h);x.fill();x.restore();}
+    for(const [tx,s] of [[.05,1.2],[.25,.8],[.75,.9],[.95,1.3]])rr(x,"#1a2a20",w*tx-w*.025*s,0,w*.05*s,h*.75,4);
+    rr(x,"#123020",0,h*.72,w,h*.28,0);
+    const R=rnd(107);for(let k=0;k<9;k++){const mx=w*(.1+R()*.8),my=h*(.74+R()*.08),ms=w*(.012+R()*.012);rr(x,"#e8e0d0",mx-ms*.3,my,ms*.6,ms*1.2,2);x.fillStyle=["#ff6a9a","#6ae8ff","#ffd86a"][k%3];x.beginPath();x.ellipse(mx,my,ms,ms*.6,0,Math.PI,0);x.fill();glow(x,mx,my,ms*3,"rgba(160,255,220,.4)");}
+    for(let k=0;k<30;k++)glow(x,R()*w,h*(.2+R()*.6),h*.02,"rgba(200,255,160,.7)");
+  },(x,w,h)=>{
+    for(let k=0;k<10;k++){const vx=w*(k<5?k*.03:1-(k-5)*.03);x.strokeStyle="#0e2a18";x.lineWidth=Math.max(2,w*.006);x.beginPath();x.moveTo(vx,0);x.quadraticCurveTo(vx+w*.02,h*.15,vx,h*(.15+(k%3)*.06));x.stroke();}
+    leaves(x,w*.04,h*.98,w*.22,["#123a22","#1a4a2a"],28,109);leaves(x,w*.96,h*.98,w*.22,["#123a22","#1a4a2a"],28,111);
+    for(const [mx,c] of [[.08,"#ff6a9a"],[.92,"#6ae8ff"]]){rr(x,"#f0e8d8",w*mx-w*.01,h*.86,w*.02,h*.1,3);x.fillStyle=c;x.beginPath();x.ellipse(w*mx,h*.86,w*.04,w*.025,0,Math.PI,0);x.fill();glow(x,w*mx,h*.86,h*.12,"rgba(180,255,230,.5)");}
+    bokeh(x,w,h,["rgba(200,255,170,.55)","rgba(160,230,255,.5)"],18,113);
+  }],
   /* Nhảy Theo Video — sân khấu nhảy neon */
   nhay:[(x,w,h)=>{
     fill(x,lin(x,0,h,["#0a0420","#1a0838","#2a0a40"]),w,h);
@@ -207,18 +304,22 @@ const SC={
   }]
 };
 
+/* sân khấu nhảy đổi màu (dùng lại ảnh/cảnh "nhay", phủ màu khác) */
+const TINT={nhay_xanh:["nhay","#1ab0ff"],nhay_vang:["nhay","#ffb000"]};
+for(const k in TINT)SC[k]=SC[TINT[k][0]];
 function lowCanvas(name,layer,W,H,scale){
   const k=name+"_"+layer,key=k+"|"+W+"x"+H+"|"+scale;
   if(LOW[key])return LOW[key];
   if(++lowN>40){for(const c in LOW)delete LOW[c];lowN=0;}
   const w=Math.max(48,Math.round(W*scale)),h=Math.max(28,Math.round(H*scale));
   const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");
-  const im=IMG[k];
+  const tn=TINT[name],im=IMG[tn?tn[0]+"_"+layer:k];
   if(im){const s=Math.max(w/im.width,h/im.height);x.imageSmoothingQuality="high";x.drawImage(im,(w-im.width*s)/2,(h-im.height*s)/2,im.width*s,im.height*s);}
   else{const f=SC[name]&&SC[name][layer==="sau"?0:1];if(f)f(x,w,h);}
+  if(tn){x.save();x.globalCompositeOperation=layer==="sau"?"hue":"source-atop";x.globalAlpha=layer==="sau"?.85:.3;x.fillStyle=tn[1];x.fillRect(0,0,w,h);x.restore();}
   LOW[key]=c;return c;
 }
-let vx=0,vy=0,work=null;
+let vx=0,vy=0,work=null;const TR={};
 /* ----- vùng người bé: khoét khỏi lớp cảnh để bé luôn rõ nét -----
    Cách 1: các mảng theo khung xương (trò có nhận dáng người) → o.holes
    Cách 2: mặt nạ tách người (selfie segmenter) → Canh.initSegmenter + Canh.updateMask */
@@ -270,6 +371,16 @@ window.Canh={
     ctx.save();ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(work,0,0,W,H);ctx.restore();
   },
   bodyHoles,
+  /* chọn cảnh cho một trò; đổi tên cảnh thì tự chuyển mờ dần 1,5 giây */
+  use(id,name){const t=TR[id]||(TR[id]={cur:name,prev:null,t:0});if(t.cur!==name){t.prev=t.cur;t.cur=name;t.t=performance.now();}return t.cur;},
+  backT(ctx,W,H,id,o){this._fade("back",ctx,W,H,id,o||{},.45);},
+  frontT(ctx,W,H,id,o){this._fade("front",ctx,W,H,id,o||{},1);},
+  _fade(fn,ctx,W,H,id,o,def){const t=TR[id];if(!t)return;const a=o.alpha===undefined?def:o.alpha;
+    const f=t.prev?Math.min(1,(performance.now()-t.t)/1500):1;
+    if(!t.prev||f>=1){if(fn==="back")t.prev=null;this[fn](ctx,W,H,t.cur,Object.assign({},o,{alpha:a}));return;}
+    const p=a*(1-f),c=Math.max(0,(a-p)/(1-p+1e-6));
+    this[fn](ctx,W,H,t.prev,Object.assign({},o,{alpha:p}));this[fn](ctx,W,H,t.cur,Object.assign({},o,{alpha:c}));},
+  cur(id){return TR[id]?TR[id].cur:null;},
   /* tách người bằng selfie segmenter của MediaPipe (dùng cho trò chỉ nhận bàn tay) */
   async initSegmenter(files,ImageSegmenter){
     if(MASK.seg||!ImageSegmenter)return;

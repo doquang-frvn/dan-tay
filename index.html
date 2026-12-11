@@ -41,12 +41,33 @@ h1 span{color:var(--c1)}
 .tag{display:inline-block;background:rgba(255,255,255,.1);border-radius:999px;padding:2px 12px;font-size:14px;color:var(--ink)}
 .tv{margin-top:30px;max-width:640px;background:rgba(15,21,36,.7);border:1px solid var(--line);border-radius:20px;padding:16px 20px;color:var(--mute);font-size:16px}
 .tv b{color:var(--ink)}
+.time{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center;margin:-8px 0 24px;background:rgba(15,21,36,.7);border:1px solid var(--line);border-radius:999px;padding:8px 10px 8px 20px;max-width:640px}
+.time .txt{font-weight:600}
+.time .bar{width:150px;height:10px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.time .bar i{display:block;height:100%;background:var(--c3);border-radius:99px}
+.time .bar.low i{background:var(--c4)}
+.pbtn{font:inherit;font-family:var(--display);font-weight:600;font-size:16px;min-height:44px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);padding:6px 16px;cursor:pointer}
+dialog{border:0;padding:0;background:transparent;color:var(--ink);max-width:min(560px,94vw);width:100%}
+dialog::backdrop{background:rgba(5,8,18,.8);backdrop-filter:blur(6px)}
+.pane{background:linear-gradient(165deg,#22305a,#131b33);border:1px solid var(--line);border-radius:26px;padding:22px;display:flex;flex-direction:column;gap:14px}
+.pane h3{font-family:var(--display);font-weight:800;font-size:28px;margin:0;color:var(--c6)}
+.pane .row{display:flex;flex-direction:column;gap:8px}
+.pane .opts{display:flex;flex-wrap:wrap;gap:8px}
+.pane .opts button{font:inherit;font-weight:600;min-height:44px;min-width:64px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer;padding:6px 12px}
+.pane .opts button[aria-pressed="true"]{background:var(--c6);color:#1a1200;border-color:transparent}
+.pane .foot{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
 footer{margin-top:22px;color:var(--mute);font-size:14px;text-align:center}
 </style>
 </head>
 <body>
 <h1>Sân Chơi <span>Vận Động</span></h1>
 <p class="sub">Trò chơi dùng camera cho trẻ con và cả nhà: vẫy tay, vung kiếm, nhảy né, phá án — vừa chơi vừa học tiếng Anh và toán.</p>
+
+<div class="time" id="time">
+  <span class="txt" id="time-txt">⏱️ Hôm nay đã chơi 0 phút</span>
+  <span class="bar" id="time-bar"><i style="width:100%"></i></span>
+  <button class="pbtn" id="b-parent">⚙️ Bố mẹ</button>
+</div>
 
 <div class="cards">
   <a class="card g6" href="tham-tu.html">
@@ -96,5 +117,46 @@ footer{margin-top:22px;color:var(--mute);font-size:14px;text-align:center}
 <div class="tv">📺 <b>Chơi trên tivi:</b> cắm MacBook/máy tính vào tivi bằng dây HDMI (hoặc AirPlay với iPad/iPhone), mở trò chơi rồi đứng cách camera 2–3 mét. Trò Vượt Chướng Ngại cần máy nhìn thấy cả người từ đầu đến đầu gối.</div>
 
 <footer>Hình từ camera chỉ xử lý ngay trên máy, không gửi đi đâu.</footer>
+<dialog id="dlg" aria-label="Cài đặt cho bố mẹ"><div class="pane" id="pane"></div></dialog>
+<script src="gioihan.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+function showTime(){
+  const st=GioiHan.status();
+  if(st.limit>0){
+    $("time-txt").textContent="⏱️ Hôm nay đã chơi "+st.used+" phút · còn "+st.left+" phút";
+    $("time-bar").hidden=false;$("time-bar").classList.toggle("low",st.left<=5);
+    $("time-bar").firstElementChild.style.width=Math.max(0,Math.min(100,st.left/st.limit*100))+"%";
+  }else{$("time-txt").textContent="⏱️ Hôm nay đã chơi "+st.used+" phút (không giới hạn)";$("time-bar").hidden=true;}
+}
+showTime();setInterval(showTime,15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)showTime();});
+function opts(label,list,cur,fn){
+  const row=document.createElement("div");row.className="row";
+  const l=document.createElement("b");l.textContent=label;row.appendChild(l);
+  const box=document.createElement("div");box.className="opts";
+  for(const [v,t] of list){const b=document.createElement("button");b.textContent=t;b.setAttribute("aria-pressed",v===cur);
+    b.onclick=()=>{box.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed","false"));b.setAttribute("aria-pressed","true");fn(v);showTime();};box.appendChild(b);}
+  row.appendChild(box);return row;
+}
+function settings(){
+  const p=$("pane");p.textContent="";
+  const h=document.createElement("h3");h.textContent="⚙️ Cài đặt giờ chơi";p.appendChild(h);
+  const c=GioiHan.config();
+  p.appendChild(opts("Mỗi ngày được chơi",[[0,"Không giới hạn"],[15,"15 phút"],[20,"20 phút"],[30,"30 phút"],[45,"45 phút"],[60,"60 phút"]],c.limit,v=>GioiHan.setConfig({limit:v})));
+  p.appendChild(opts("Nghỉ mắt 1 phút sau mỗi",[[0,"Không nghỉ"],[10,"10 phút"],[15,"15 phút"],[20,"20 phút"]],c.breakEvery,v=>GioiHan.setConfig({breakEvery:v})));
+  const f=document.createElement("div");f.className="foot";
+  const r=document.createElement("button");r.className="pbtn";r.textContent="↺ Tính lại giờ hôm nay";r.onclick=()=>{GioiHan.resetToday();showTime();GioiHan.toast("Đã tính lại giờ chơi hôm nay từ 0.");};
+  const x=document.createElement("button");x.className="pbtn";x.textContent="Xong";x.onclick=()=>$("dlg").close();
+  f.append(r,x);p.appendChild(f);
+}
+$("b-parent").onclick=()=>{
+  const p=$("pane");p.textContent="";
+  const h=document.createElement("h3");h.textContent="Dành cho bố mẹ";p.appendChild(h);
+  GioiHan.gate(p,settings,"Giải phép tính để mở cài đặt:");
+  const x=document.createElement("button");x.className="pbtn";x.textContent="Đóng";x.onclick=()=>$("dlg").close();p.appendChild(x);
+  $("dlg").showModal();
+};
+</script>
 </body>
 </html>

@@ -122,6 +122,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 
 <script src="nhac.js"></script>
 <script src="canh.js"></script>
+<script src="giong.js?v=2"></script>
+<script src="gioihan.js"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -170,6 +172,10 @@ let W=0,H=0,dpr=1;
 let mode=null,playing=false,score=0,kills=0,shots=0,combo=0,bestCombo=0;
 const ROUND=60;
 let timeLeft=ROUND,lastT=0,endT=0;
+/* mỗi ván 60 giây đổi một cảnh: phòng ngủ → vườn đêm → nhà bếp → lều cắm trại */
+const NHEN_SC=["nhen","nhen_vuon","nhen_bep","nhen_rung"],NHEN_TEN=["Phòng ngủ","Vườn đêm đom đóm","Nhà bếp","Lều cắm trại"];
+let scIdx=0,rounds=0;try{scIdx=(+localStorage.getItem("nhen_sc")||0)%4;}catch(e){}
+Canh.use("nhen",NHEN_SC[scIdx]);
 let bugs=[],webs=[],splats=[],booms=[],particles=[],shocks=[],floats=[],shake=0;
 let landmarker=null,faceDet=null,faceLm=null,faceTracks=[],faceTick=0,faceCost=0,faceSlow=false,lastFaceTime=-1,mirror=true,lastVideoTime=-1;
 /* độ đậm mặt nạ: nhìn xuyên thấy mặt người, chỉnh được bằng nút 🎭 */
@@ -591,9 +597,9 @@ function frame(now){
     ctx.restore();
     /* cảnh 3D: lớp sau phủ quanh bé (khoét vùng người để bé luôn rõ nét), lớp trước nhòe ở mép */
     Canh.updateMask(video,now,mirror,W,H);
-    {const m=Canh.hasMask();Canh.back(ctx,W,H,"nhen",{alpha:m?.62:.3,dim:.28,useMask:true});
+    {const m=Canh.hasMask();Canh.backT(ctx,W,H,"nhen",{alpha:m?.62:.3,dim:.28,useMask:true});
      if(!m){ctx.fillStyle="rgba(10,12,26,.22)";ctx.fillRect(0,0,W,H);}
-     Canh.front(ctx,W,H,"nhen",{alpha:.9});}
+     Canh.frontT(ctx,W,H,"nhen",{alpha:.9});}
     if(landmarker&&video.currentTime!==lastVideoTime&&!document.hidden){
       lastVideoTime=video.currentTime;
       try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
@@ -622,6 +628,8 @@ function frame(now){
     }
     drawMask(now);
   }
+  /* chơi bằng chạm: cảnh rõ nét làm nền */
+  if(mode==="touch"){Canh.backT(ctx,W,H,"nhen",{alpha:1,sharp:true,dim:.12});Canh.frontT(ctx,W,H,"nhen",{alpha:.85});}
   if(mode)drawCorners();
   if(playing){
     timeLeft=Math.max(0,(endT-now)/1000);
@@ -681,6 +689,7 @@ function resetGame(){
   bugs=[];webs=[];splats=[];booms=[];particles=[];shocks=[];floats=[];shake=0;
   score=0;kills=0;shots=0;combo=0;bestCombo=0;
   endT=performance.now()+ROUND*1000;timeLeft=ROUND;
+  if(mode){scIdx=(scIdx+1)%4;try{localStorage.setItem("nhen_sc",scIdx);}catch(e){}Canh.use("nhen",NHEN_SC[scIdx]);if(rounds++)setTimeout(()=>toast("🌙 Cảnh mới: "+NHEN_TEN[scIdx]),300);}
   $("score").textContent="0";$("time-num").textContent=ROUND;$("time-fill").style.width="100%";
   $("over").hidden=true;$("combo").hidden=true;playing=true;
   for(let i=0;i<3;i++)spawnBug(false);
@@ -693,6 +702,10 @@ $("b-mask").onclick=()=>{
   try{localStorage.setItem("nhen_mask2",maskAlpha);}catch(e){}
   toast("Độ đậm mặt nạ: "+Math.round(maskAlpha*100)+"%");
 };
+let pauseAt=0;
+GioiHan.init({isPlaying:()=>playing,
+  pause(){if(!playing)return;pauseAt=performance.now();playing=false;Nhac.stop();},
+  resume(){if(!pauseAt)return;endT+=performance.now()-pauseAt;pauseAt=0;playing=true;if(actx)Nhac.play(actx,"nhen");}});
 function enter(m){
   mode=m;$("start").hidden=true;$("hud").hidden=false;resetGame();
   if(m==="cam"){$("b-mask").hidden=false;updateMaskBtn();}
