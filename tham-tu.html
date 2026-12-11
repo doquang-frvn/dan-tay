@@ -221,6 +221,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 </div>
 
 <script src="nhac.js"></script>
+<script src="giong.js"></script>
 <script src="toan-de.js"></script>
 <script src="canh.js"></script>
 <script>
@@ -279,7 +280,7 @@ function speakify(s){
 }
 function say(s,force){
   if(!voiceOn&&!force)return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(speakify(s));u.lang="vi-VN";u.rate=.95;u.pitch=1.1;speechSynthesis.speak(u);}catch(e){}
+  GIONG.vi(speakify(s),{rate:.95,pitch:1.1});
 }
 
 /* ============ Lưu tiến độ trên máy ============ */

@@ -218,6 +218,7 @@ body.focus #word,body.focus #banner{visibility:hidden}
 </div>
 
 <script src="nhac.js"></script>
+<script src="giong.js"></script>
 <script>
 "use strict";
 /* ============ Từ vựng + giọng đọc ============ */
@@ -233,17 +234,17 @@ const NUM=["one","two","three","four","five","six","seven","eight","nine","ten",
 function say(en,vi){
   try{
     speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(en);u.lang="en-US";u.rate=.8;speechSynthesis.speak(u);
-    if(vi){const v=new SpeechSynthesisUtterance(vi);v.lang="vi-VN";v.rate=1;speechSynthesis.speak(v);}
+    GIONG.en(en,{rate:.8});
+    if(vi)GIONG.vi(vi,{cancel:false});
   }catch(e){}
 }
-function sayEn(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=1.15;speechSynthesis.speak(u);}catch(e){}}
+function sayEn(t){GIONG.en(t,{rate:1.15});}
 /* lời cổ vũ tiếng Việt: không cắt ngang từ tiếng Anh đang đọc, trừ khi là lời quan trọng (trao huy chương) */
 function sayVi(t,force){
   try{
     if(!force&&speechSynthesis.speaking)return;
     if(force)speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(t);u.lang="vi-VN";u.rate=1.05;u.pitch=1.2;speechSynthesis.speak(u);
+    GIONG.vi(t,{rate:1.05,pitch:1.2,cancel:false});
   }catch(e){}
 }
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
