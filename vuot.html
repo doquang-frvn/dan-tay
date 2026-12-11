@@ -218,12 +218,13 @@ body.focus #word,body.focus #banner{visibility:hidden}
 </div>
 
 <script src="nhac.js"></script>
+<script src="tu-vung.js"></script>
 <script src="giong.js?v=2"></script>
 <script src="gioihan.js"></script>
 <script>
 "use strict";
 /* ============ Từ vựng + giọng đọc ============ */
-const VOCAB=[
+const VOCAB0=[
 ["cat","con mèo"],["dog","con chó"],["fish","con cá"],["bird","con chim"],["duck","con vịt"],
 ["pig","con lợn"],["cow","con bò"],["bee","con ong"],["frog","con ếch"],["ant","con kiến"],
 ["red","màu đỏ"],["blue","màu xanh dương"],["green","màu xanh lá"],["sun","mặt trời"],
@@ -231,11 +232,12 @@ const VOCAB=[
 ["cup","cái cốc"],["bed","cái giường"],["door","cái cửa"],["ball","quả bóng"],["hat","cái mũ"],
 ["run","chạy"],["jump","nhảy"],["eat","ăn"],["sit","ngồi"],["walk","đi bộ"],["sing","hát"]
 ];
+/* kho từ dùng chung (tu-vung.js); thiếu file thì dùng danh sách nhỏ ở trên */
+const VOCAB=(window.TUVUNG&&TUVUNG.all.length>40)?TUVUNG.short(3,5):VOCAB0;
 const NUM=["one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty"];
 function say(en,vi){
   try{
-    speechSynthesis.cancel();
-    GIONG.en(en,{rate:.8});
+    GIONG.en(en,{rate:.8});   /* tự dừng câu cũ rồi đọc từ tiếng Anh */
     if(vi)GIONG.vi(vi,{cancel:false});
   }catch(e){}
 }
@@ -244,7 +246,7 @@ function sayEn(t){GIONG.en(t,{rate:1.15});}
 function sayVi(t,force){
   try{
     if(!force&&speechSynthesis.speaking)return;
-    if(force)speechSynthesis.cancel();
+    if(force)GIONG.stop();
     GIONG.vi(t,{rate:1.05,pitch:1.2,cancel:false});
   }catch(e){}
 }

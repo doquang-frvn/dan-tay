@@ -455,7 +455,7 @@ function frame(now){
   detCost=detCost*.9+(performance.now()-t0)*.1;
   /* 2. sân khấu neon quanh bé (khoét vùng người bé để bé luôn rõ nét) */
   const T=camLm?torso(camLm):0;
-  Canh.backT(ctx,W,H,"nhay",{alpha:.66,dim:.12,view:camLm?{x:(camLm[0].x-W/2)/(W/2),y:(camLm[0].y-H*.3)/(H/2)}:null,holes:camLm?Canh.bodyHoles(camLm,T):null});
+  Canh.cornersT(ctx,W,H,"nhay",{alpha:.95});
   /* đèn sân khấu nháy theo phách, FEVER thì rực rỡ hơn */
   if(!ref.paused){ctx.save();ctx.globalCompositeOperation="lighter";const a=(1-bph)*(feverLeft>0?.22:.09),cols=["255,79,163","59,227,176","90,184,255","255,212,94"],c=cols[Math.floor((t-beat.offset)/bl+64)%4];
     const g=ctx.createRadialGradient(W/2,-H*.1,0,W/2,-H*.1,H*1.1);g.addColorStop(0,`rgba(${c},${a})`);g.addColorStop(1,`rgba(${c},0)`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.restore();}
@@ -463,7 +463,6 @@ function frame(now){
   if(camLm&&refLm)drawSkel(ghost(refLm,camLm),"#ff4fa3",10,.42);
   if(camLm)drawSkel(camLm,"#3be3b0",4,.65);
   /* 4. lớp trước: loa, đèn, khán giả (nhòe) */
-  Canh.frontT(ctx,W,H,"nhay",{alpha:.9});
   /* 5. video mẫu: khung nhỏ viền neon */
   ctx.save();ctx.fillStyle="rgba(8,4,18,.85)";ctx.beginPath();ctx.roundRect(RR.x-6,RR.y-6,RR.w+12,RR.h+34,18);ctx.fill();
   ctx.strokeStyle=feverLeft>0?"#ff4fa3":"rgba(90,184,255,.85)";ctx.lineWidth=3;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=14+beatPulse*14;ctx.stroke();ctx.shadowBlur=0;

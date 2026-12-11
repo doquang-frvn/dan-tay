@@ -284,7 +284,7 @@ function processHands(res,now){
     let h=hands[key];
     const raw=lms.map(mapLm);
     if(!h||now-h.t>400)h=hands[key]={pts:raw,sizes:[],lastShot:0,sign:false,t:now};
-    else h.pts=raw.map((p,j)=>({x:h.pts[j].x+(p.x-h.pts[j].x)*.6,y:h.pts[j].y+(p.y-h.pts[j].y)*.6}));
+    else h.pts=raw.map((p,j)=>({x:h.pts[j].x+(p.x-h.pts[j].x)*.7,y:h.pts[j].y+(p.y-h.pts[j].y)*.7}));
     h.t=now;
     const P=h.pts,size=dist(P[0],P[9])||1;
     const palm={x:(P[0].x+P[9].x)/2,y:(P[0].y+P[9].y)/2};
@@ -294,14 +294,15 @@ function processHands(res,now){
     h.dir=dir;
     /* 1) đẩy tay về phía màn hình: bàn tay to lên nhanh */
     h.sizes.push({t:now,s:size});
-    while(h.sizes.length&&now-h.sizes[0].t>280)h.sizes.shift();
+    while(h.sizes.length&&now-h.sizes[0].t>340)h.sizes.shift();
     const old=h.sizes[0];
-    const thrust=old&&now-old.t>90&&size>old.s*1.13;
+    let mn=h.sizes[0];for(const q of h.sizes)if(q.s<mn.s)mn=q;
+    const thrust=now-mn.t>70&&size>mn.s*1.09;
     /* 2) ký hiệu Người Nhện: gập ngón giữa + ngón đeo nhẫn */
     const fold=dist(P[12],P[0])<dist(P[10],P[0])*1.08&&dist(P[16],P[0])<dist(P[14],P[0])*1.08;
     const ext=dist(P[8],P[0])>dist(P[6],P[0])*1.12&&dist(P[20],P[0])>dist(P[18],P[0])*1.02;
     const sign=fold&&ext;
-    if((thrust||(sign&&!h.sign))&&now-h.lastShot>300){
+    if((thrust||(sign&&!h.sign))&&now-h.lastShot>260){
       h.lastShot=now;h.sizes.length=0;
       shoot(palm,dir);
     }
@@ -595,11 +596,8 @@ function frame(now){
     if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
     ctx.drawImage(video,(W-dw)/2,(H-dh)/2,dw,dh);
     ctx.restore();
-    /* cảnh 3D: lớp sau phủ quanh bé (khoét vùng người để bé luôn rõ nét), lớp trước nhòe ở mép */
-    Canh.updateMask(video,now,mirror,W,H);
-    {const m=Canh.hasMask();Canh.backT(ctx,W,H,"nhen",{alpha:m?.62:.3,dim:.28,useMask:true});
-     if(!m){ctx.fillStyle="rgba(10,12,26,.22)";ctx.fillRect(0,0,W,H);}
-     Canh.frontT(ctx,W,H,"nhen",{alpha:.9});}
+    /* trang trí nhỏ ở 4 góc, giữ nguyên phòng thật của bé */
+    Canh.cornersT(ctx,W,H,"nhen",{alpha:.95});
     if(landmarker&&video.currentTime!==lastVideoTime&&!document.hidden){
       lastVideoTime=video.currentTime;
       try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
@@ -731,9 +729,8 @@ $("b-cam").onclick=async()=>{
   try{
     btn.textContent="Đang tải bộ nhận diện bàn tay…";
     const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-    const {FilesetResolver,HandLandmarker,ImageSegmenter}=await import(base+"/vision_bundle.mjs");
+    const {FilesetResolver,HandLandmarker}=await import(base+"/vision_bundle.mjs");
     const files=await FilesetResolver.forVisionTasks(base+"/wasm");
-    Canh.initSegmenter(files,ImageSegmenter);   /* tải nền, không chờ */
     const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2});
     try{landmarker=await HandLandmarker.createFromOptions(files,opt("GPU"));}
     catch(_){landmarker=await HandLandmarker.createFromOptions(files,opt("CPU"));}

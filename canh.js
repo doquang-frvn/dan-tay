@@ -16,7 +16,7 @@ const IMG={},LOW={};let lowN=0;
 function load(k){
   for(const t in TINT)if(k.indexOf(t+"_")===0)k=TINT[t][0]+k.slice(t.length);
   if(k in IMG)return;IMG[k]=null;
-  const im=new Image();im.onload=()=>{IMG[k]=im;for(const c in LOW)if(c.indexOf(k+"|")===0)delete LOW[c];};im.src="canh_"+k+".png";
+  const im=new Image();im.onload=()=>{IMG[k]=im;for(const c in LOW)if(c.indexOf(k+"|")===0)delete LOW[c];if(typeof CORN!=="undefined")for(const c in CORN)delete CORN[c];};im.src="canh_"+k+".png";
 }
 /* ---------- tiện ích vẽ ---------- */
 function rnd(seed){let a=seed>>>0;return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
@@ -319,7 +319,7 @@ function lowCanvas(name,layer,W,H,scale){
   if(tn){x.save();x.globalCompositeOperation=layer==="sau"?"hue":"source-atop";x.globalAlpha=layer==="sau"?.85:.3;x.fillStyle=tn[1];x.fillRect(0,0,w,h);x.restore();}
   LOW[key]=c;return c;
 }
-let vx=0,vy=0,work=null;const TR={};
+let vx=0,vy=0,work=null;const TR={},CORN={};let cornN=0;
 /* ----- vùng người bé: khoét khỏi lớp cảnh để bé luôn rõ nét -----
    Cách 1: các mảng theo khung xương (trò có nhận dáng người) → o.holes
    Cách 2: mặt nạ tách người (selfie segmenter) → Canh.initSegmenter + Canh.updateMask */
@@ -371,6 +371,31 @@ window.Canh={
     ctx.save();ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(work,0,0,W,H);ctx.restore();
   },
   bodyHoles,
+  /* khoét vùng người bé khỏi một lớp vẽ bất kỳ (dùng cho bản đồ mê cung) */
+  punch(x,holes,f){if(!holes||!holes.length)return;x.save();x.globalCompositeOperation="destination-out";drawHoles(x,holes,f||1);x.restore();x.globalAlpha=1;},
+  /* TRANG TRÍ 4 GÓC (khi chơi bằng camera): chỉ lấy đồ vật ở lớp trước, giữ lại phần sát 4 góc,
+     giữa màn hình để nguyên phòng thật của bé. size = bán kính góc so với cạnh ngắn màn hình. */
+  corners(ctx,W,H,name,o){
+    o=o||{};load(name+"_truoc");
+    const size=o.size||.36,key=name+"|"+W+"x"+H+"|"+size,sc=.45;
+    let c=CORN[key];
+    if(!c){
+      if(++cornN>16){for(const k in CORN)delete CORN[k];cornN=0;}
+      const src=lowCanvas(name,"truoc",W,H,sc),w=src.width,h=src.height;
+      c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");
+      x.drawImage(src,0,0);
+      /* mặt nạ: 4 vầng tròn mờ dần ở 4 góc */
+      const m=document.createElement("canvas");m.width=w;m.height=h;const mx=m.getContext("2d"),R=Math.min(w,h)*size*1.15;
+      for(const [cx,cy] of [[0,0],[w,0],[0,h],[w,h]]){const g=mx.createRadialGradient(cx,cy,0,cx,cy,R);
+        g.addColorStop(0,"rgba(0,0,0,1)");g.addColorStop(.45,"rgba(0,0,0,.9)");g.addColorStop(1,"rgba(0,0,0,0)");mx.fillStyle=g;mx.fillRect(0,0,w,h);}
+      x.globalCompositeOperation="destination-in";x.drawImage(m,0,0);
+      CORN[key]=c;
+    }
+    const t=performance.now()/1000;
+    ctx.save();ctx.globalAlpha=o.alpha===undefined?1:o.alpha;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    ctx.drawImage(c,Math.sin(t*.5)*W*.003,Math.cos(t*.4)*H*.003,W,H);ctx.restore();
+  },
+  cornersT(ctx,W,H,id,o){this._fade("corners",ctx,W,H,id,o||{},1);},
   /* chọn cảnh cho một trò; đổi tên cảnh thì tự chuyển mờ dần 1,5 giây */
   use(id,name){const t=TR[id]||(TR[id]={cur:name,prev:null,t:0});if(t.cur!==name){t.prev=t.cur;t.cur=name;t.t=performance.now();}return t.cur;},
   backT(ctx,W,H,id,o){this._fade("back",ctx,W,H,id,o||{},.45);},
