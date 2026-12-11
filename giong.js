@@ -11,7 +11,8 @@
 let voices=[];
 function load(){try{voices=speechSynthesis.getVoices()||[];}catch(e){voices=[];}}
 load();
-try{speechSynthesis.addEventListener("voiceschanged",load);}catch(e){try{speechSynthesis.onvoiceschanged=load;}catch(_){}}
+const onchg=()=>{load();if(voices.length&&queue.length)flush();};
+try{speechSynthesis.addEventListener("voiceschanged",onchg);}catch(e){try{speechSynthesis.onvoiceschanged=onchg;}catch(_){}}
 function pick(lang){
   if(!voices.length)load();
   const L=lang.toLowerCase(),base=L.split("-")[0];
@@ -22,7 +23,8 @@ function pick(lang){
     if(/premium|enhanced|natural|neural|google|linh|an\b|hoaimy|namminh/i.test(v.name))s+=1;return s;};
   return cand.sort((a,b)=>score(b)-score(a))[0];
 }
-let warned=false;
+let warned=false,queue=[],poll=0,polls=0;
+function flush(){const q=queue.splice(0);for(const [t,o] of q)window.GIONG.vi(t,Object.assign({},o,{cancel:false}));}
 /* hộp báo nằm cuối màn hình, bấm "Đã hiểu" để tắt */
 function notice(msg){
   try{
@@ -49,15 +51,23 @@ window.GIONG={
   set(u,lang){u.lang=lang;const v=pick(lang);if(v){u.voice=v;return true;}return false;},
   has(lang){return !!pick(lang);},
   ready(){if(!voices.length)load();return voices.length>0;},
-  /* đọc tiếng Việt; không có giọng Việt thì im lặng và báo cách cài (1 lần) */
+  /* đọc tiếng Việt. Trình duyệt thường trả danh sách giọng CHẬM (lúc đầu rỗng),
+     nên câu nào tới lúc chưa có danh sách thì xếp hàng chờ, có danh sách rồi mới đọc.
+     Tuyệt đối không đọc chữ Việt bằng giọng mặc định (toàn là giọng tiếng Anh). */
   vi(text,opt){
     opt=opt||{};
     try{
-      if(opt.cancel!==false)speechSynthesis.cancel();
+      if(opt.cancel!==false){speechSynthesis.cancel();queue.length=0;}
+      if(!this.ready()){
+        queue.push([text,opt]);
+        /* hỏi lại danh sách giọng trong tối đa 3 giây */
+        if(!poll)poll=setInterval(()=>{load();if(voices.length||(polls++>10)){clearInterval(poll);poll=0;flush();}},300);
+        return true;
+      }
       const u=new SpeechSynthesisUtterance(text);u.rate=opt.rate||1;u.pitch=opt.pitch||1;
       if(!this.set(u,"vi-VN")){
-        if(this.ready()&&!warned){warned=true;(opt.onMissing||notice)(guide());}
-        if(this.ready())return false;   /* danh sách giọng đã tải xong mà không có tiếng Việt: không đọc */
+        if(!warned){warned=true;(opt.onMissing||notice)(guide());}
+        return false;   /* không có giọng tiếng Việt: không đọc */
       }
       speechSynthesis.speak(u);return true;
     }catch(e){return false;}
