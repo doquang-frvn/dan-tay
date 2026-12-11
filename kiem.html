@@ -104,6 +104,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 </div>
 
 <script src="nhac.js"></script>
+<script src="canh.js"></script>
 <script>
 "use strict";
 /* ============ Từ vựng ============ */
@@ -489,7 +490,11 @@ function frame(now){
     if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
     ctx.drawImage(video,(W-dw)/2,(H-dh)/2,dw,dh);
     ctx.restore();
-    ctx.fillStyle="rgba(8,11,24,.45)";ctx.fillRect(0,0,W,H);
+    /* cảnh 3D: lớp sau phủ quanh bé (khoét vùng người để bé luôn rõ nét), lớp trước nhòe ở mép */
+    Canh.updateMask(video,now,mirror,W,H);
+    {const m=Canh.hasMask();Canh.back(ctx,W,H,"kiem",{alpha:m?.62:.3,dim:.28,useMask:true});
+     if(!m){ctx.fillStyle="rgba(10,12,26,.22)";ctx.fillRect(0,0,W,H);}
+     Canh.front(ctx,W,H,"kiem",{alpha:.9});}
     if(landmarker&&video.currentTime!==lastVideoTime&&!document.hidden){
       lastVideoTime=video.currentTime;
       try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
@@ -597,8 +602,9 @@ $("b-cam").onclick=async()=>{
   try{
     btn.textContent="Đang tải bộ nhận diện bàn tay…";
     const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-    const {FilesetResolver,HandLandmarker}=await import(base+"/vision_bundle.mjs");
+    const {FilesetResolver,HandLandmarker,ImageSegmenter}=await import(base+"/vision_bundle.mjs");
     const files=await FilesetResolver.forVisionTasks(base+"/wasm");
+    Canh.initSegmenter(files,ImageSegmenter);   /* tải nền, không chờ */
     const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.4,minHandPresenceConfidence:.3,minTrackingConfidence:.3});
     try{landmarker=await HandLandmarker.createFromOptions(files,opt("GPU"));}
     catch(_){landmarker=await HandLandmarker.createFromOptions(files,opt("CPU"));}

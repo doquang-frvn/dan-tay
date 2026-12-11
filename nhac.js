@@ -42,10 +42,16 @@ const THEMES={
     ["A2",["A3","C4","E4","A4"]],["F2",["F3","A3","C4","F4"]]],
     melody:["C5",0,"E5","G5","C6",0,"G5",0,  "B5",0,"G5","D5","G5",0,"B4","D5",
             "C6",0,"A5","E5","A5",0,"C6","B5",  "A5","G5","F5","E5","D5",0,"G5",0],
-    bells:["G6","D6","E6","C6"]}
+    bells:["G6","D6","E6","C6"]},
+  /* Thám Tử Số: rón rén bí ẩn mà vui, nhẹ nhàng để bé tập trung làm toán */
+  thamtu:{bpm:108,lead:"triangle",soft:true,chords:[
+    ["A2",["A3","C4","E4","A4"]],["D3",["D4","F4","A4","D5"]],
+    ["E2",["E3","G#3","B3","E4"]],["A2",["A3","C4","E4","A4"]]],
+    melody:["E5",0,"C5",0,"A4",0,"B4","C5",  "D5",0,"F5",0,"A5",0,"G5","F5",
+            "E5",0,"G#4",0,"B4",0,"D5","C5",  "B4",0,"A4",0,"E4",0,0,0]}
 };
 const VOL=.24;
-let ctx=null,out=null,theme=null,themeName="",timer=null,step=0,nextT=0,lvl=1,shift=1;
+let ctx=null,out=null,theme=null,themeName="",timer=null,step=0,nextT=0,lvl=1,shift=1,vol=VOL;
 let on=true,active=false,running=false,noiseBuf=null,noiseLong=null;
 try{on=localStorage.getItem("nhac_on")!=="0";}catch(e){}
 
@@ -114,6 +120,15 @@ function bell(c,o,t,f,vol){
 /* ----- một nhịp móc kép (1/16) ----- */
 function playStep(c,o,th,t,i,L){
   const b=i%16,bar=(i>>4)%4,ch=th.chords[bar],s16=60/(th.bpm*(1+(L-1)*.05))/4,K=shift;
+  if(th.soft){
+    /* bài nhẹ: trống thưa, bass nhón chân, giai điệu ngắt quãng */
+    if(b===0||b===10)kick(c,o,t);
+    if(b%4===2)hat(c,o,t,.05);
+    if(b%4===0)tone(c,o,t,hz(ch[0])*K,"triangle",s16*1.2,.3,700);
+    if(b%2===0){const n=th.melody[(i%64)>>1];if(n)tone(c,o,t,hz(n)*K,"triangle",s16*1.1,.09,2200);}
+    if(L>=2&&b%4===3)tone(c,o,t,hz(ch[1][(b>>2)%4])*K,"sine",s16*.8,.04,3000);
+    return s16;
+  }
   /* trống: đều 4 phách, thêm trống lẫy cho dồn dập */
   if(b%4===0)kick(c,o,t);
   if(L>=3&&(b===14||b===7))kick(c,o,t);
@@ -135,15 +150,17 @@ function playStep(c,o,th,t,i,L){
   if(th.bell&&L>=2&&(b===0||b===10))bell(c,o,t,hz(th.bells[bar])*K,.045);
   return s16;
 }
+let beats=[];
 function tick(){
   if(!running)return;
   while(nextT<ctx.currentTime+.14){
+    if(step%4===0){beats.push([nextT,step%16===0]);if(beats.length>8)beats.shift();}
     nextT+=playStep(ctx,out,theme,nextT,step,lvl);step++;
   }
 }
 function ensureOut(){
   if(out&&out.context===ctx)return;
-  out=ctx.createGain();out.gain.value=VOL;
+  out=ctx.createGain();out.gain.value=vol;
   const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;
   out.connect(comp);comp.connect(ctx.destination);
 }
@@ -152,7 +169,7 @@ function start(){
   ensureOut();
   const t=ctx.currentTime;
   out.gain.cancelScheduledValues(t);out.gain.setValueAtTime(.0001,t);
-  out.gain.exponentialRampToValueAtTime(VOL,t+.4);
+  out.gain.exponentialRampToValueAtTime(vol,t+.4);
   running=true;step=0;nextT=t+.06;
   timer=setInterval(tick,25);tick();
 }
@@ -264,10 +281,10 @@ function fx(ac,fn){
 }
 
 window.Nhac={
-  play(ac,name){
+  play(ac,name,v){
     if(!ac)return;
     if(running&&(themeName!==name||ctx!==ac))halt();
-    ctx=ac;theme=THEMES[name]||THEMES.kiem;themeName=name;active=true;lvl=1;shift=1;
+    ctx=ac;theme=THEMES[name]||THEMES.kiem;themeName=name;active=true;lvl=1;shift=1;vol=VOL*(v||1);
     start();
   },
   stop(){active=false;halt();},
@@ -282,11 +299,20 @@ window.Nhac={
   cheer(ac,size){fx(ac,(c,o,t)=>fxCheer(c,o,t,size|0||1));},
   fanfare(ac){fx(ac,fxFanfare);},
   boing(ac){fx(ac,fxBoing);},
+  /* nhịp đang phát: phase 0→1 từ phách gần nhất (để màn hình nhún theo nhạc) */
+  beat(){
+    if(!running||!ctx)return null;
+    const now=ctx.currentTime;let b=null;
+    for(const x of beats)if(x[0]<=now)b=x;
+    if(!b)return null;
+    const len=60/(theme.bpm*(1+(lvl-1)*.05));
+    return {phase:Math.min(1,(now-b[0])/len),strong:b[1]};
+  },
   /* đoạn nhạc kết thúc: rộn ràng đi lên */
   jingle(){
     if(!on||!ctx)return;ensureOut();
     const t=ctx.currentTime+.05,o=out;
-    o.gain.cancelScheduledValues(ctx.currentTime);o.gain.setValueAtTime(VOL,ctx.currentTime);
+    o.gain.cancelScheduledValues(ctx.currentTime);o.gain.setValueAtTime(vol,ctx.currentTime);
     ["C5","E5","G5","C6"].forEach((n,i)=>tone(ctx,o,t+i*.12,hz(n),"square",.22,.08,3000));
     tone(ctx,o,t+.5,hz("C6"),"triangle",.7,.12,4000);tone(ctx,o,t+.5,hz("G5"),"triangle",.7,.08,4000);
     kick(ctx,o,t+.5);

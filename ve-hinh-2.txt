@@ -1,0 +1,268 @@
+========================================================
+   ĐỢT VẼ 2 — CẢNH 3D + ĐỒ HÓA TRANG THÁM TỬ
+   https://doquang-frvn.github.io/dan-tay/
+   25 hình: 20 hình cảnh (10 cảnh × 2 lớp) + 5 đồ thám tử
+========================================================
+
+GAME DÙNG HÌNH THẾ NÀO (để anh hình dung)
+- Bé luôn là HÌNH THẬT từ camera, đứng giữa màn hình. Máy khoét
+  vùng người bé ra khỏi lớp cảnh nên bé không bị mờ, không bị che.
+- Mỗi cảnh có 2 lớp:
+  * LỚP SAU  (..._sau.png):  toàn cảnh thế giới game. Game tự làm
+    NHÒE NHẸ và cho hiện khoảng 60% chồng lên căn phòng thật.
+  * LỚP TRƯỚC (..._truoc.png): đồ vật ở rất gần, CHỈ nằm ở mép ảnh
+    (trái, phải, trên, dưới), giữa ảnh TRỐNG TRONG SUỐT. Game làm
+    NHÒE MẠNH như máy ảnh xóa phông, hiện khoảng 90%.
+  * Bé đi qua lại thì lớp trước trượt nhiều, lớp sau trượt ít
+    → nhìn có chiều sâu 3D.
+- Vì game tự làm nhòe và làm trong, ảnh vẽ NÉT RÕ, màu đậm, hình
+  khối to. Đừng vẽ chi tiết lí nhí (nhòe đi sẽ mất).
+- KHÔNG vẽ người hay nhân vật nào trong cảnh: bé là nhân vật chính.
+
+CÁCH LÀM
+1. Mở ChatGPT. Phần A dán "TIN NHẮN MỞ ĐẦU A", rồi dán từng prompt.
+   Phần B mở cuộc trò chuyện MỚI, dán "TIN NHẮN MỞ ĐẦU B" trước.
+2. Tải từng ảnh về, đặt ĐÚNG TÊN FILE ghi kèm (chữ thường, không dấu).
+3. Gom tất cả vào 1 file zip rồi gửi cho em: em tự cắt, nén, chỉnh
+   độ trong và đưa lên game. (Hoặc tự upload vào kho GitHub như lần trước.)
+Vẽ được bao nhiêu gửi bấy nhiêu. Thiếu file nào thì game vẫn dùng
+hình vẽ sẵn của file đó, không bị lỗi.
+
+
+--------------------------------------------------------
+TIN NHẮN MỞ ĐẦU A — CẢNH (dán trước tiên)
+--------------------------------------------------------
+I need a set of 2D game background illustrations for a children's
+camera game. A real child (from the webcam) will stand in the
+MIDDLE of the screen, and these images are layered around them.
+Keep ONE consistent style for every image: colorful storybook
+cartoon, soft painterly 2.5D look, bold simple shapes, strong warm
+and cool lighting, big readable forms (the game will blur them,
+so avoid tiny details). Landscape 1536x1024. Absolutely NO people,
+NO characters, NO animals, NO text, NO logos, NO frame.
+There are two kinds of images:
+ (1) "BACK" layer: a full scene, no transparency. Keep the CENTER
+     of the image (middle 40% of the width) open and uncluttered,
+     with floor/ground in the lower part, because the child stands
+     there. Floor/horizon line around 70% of the height.
+ (2) "FRONT" layer: PNG with alpha transparency. ONLY large
+     foreground objects very close to the viewer, entering from the
+     LEFT and RIGHT edges and along the TOP and BOTTOM borders,
+     partly cut off by the image edges, like looking at the scene
+     through them. The CENTER 60% of the image must be COMPLETELY
+     EMPTY and TRANSPARENT. No sky, no floor fill, no background.
+Confirm you understand, then wait for my list.
+
+
+========================================================
+A1. THÁM TỬ SỐ — PHỐ CON SỐ (Tháp Đồng Hồ)
+========================================================
+
+--- 1 --- lưu tên: canh_tt_so_sau.png
+BACK layer: a cozy old-town square at night. A tall clock tower
+with a big glowing clock face stands on the RIGHT third. Cobblestone
+plaza floor in the lower part, warm street lamps, small houses with
+lit yellow windows in the distance, starry deep-blue sky with a big
+moon on the upper LEFT. Center of the image stays open plaza.
+
+--- 2 --- lưu tên: canh_tt_so_truoc.png
+FRONT layer (transparent PNG, empty center): a dark vintage street
+lamp post with a glowing lantern standing at the far LEFT edge, ivy
+leaves hanging down from the TOP-RIGHT corner, a few cobblestones and
+a band of soft low fog along the BOTTOM edge only.
+
+========================================================
+A2. THÁM TỬ SỐ — CHỢ CỘNG TRỪ (Chợ Phiên)
+========================================================
+
+--- 3 --- lưu tên: canh_tt_congtru_sau.png
+BACK layer: an evening village market street. A row of colorful
+market stalls with striped awnings (red, blue, green, yellow) along
+the back, baskets of fruits and vegetables, string lights hanging
+across the sky, sunset orange-to-purple sky, packed-dirt street floor
+in the lower part. Center stays an open street.
+
+--- 4 --- lưu tên: canh_tt_congtru_truoc.png
+FRONT layer (transparent PNG, empty center): a red-and-white striped
+market awning with a scalloped bottom edge running across the TOP
+border, a wooden crate full of red apples at the BOTTOM-LEFT corner,
+a woven basket of oranges at the BOTTOM-RIGHT corner, two glowing
+paper lanterns near the top corners.
+
+========================================================
+A3. THÁM TỬ SỐ — VƯỜN NHÂN CHIA
+========================================================
+
+--- 5 --- lưu tên: canh_tt_nhanchia_sau.png
+BACK layer: a sunny storybook vegetable garden. Neat rows of plants
+and colorful flowers, a white picket fence, round green trees,
+rolling hills, soft blue sky with a warm sun on the upper right.
+Center stays an open grassy path.
+
+--- 6 --- lưu tên: canh_tt_nhanchia_truoc.png
+FRONT layer (transparent PNG, empty center): big leafy branches
+entering from the TOP-LEFT and TOP-RIGHT corners, tall flowers and
+round bushes at the BOTTOM-LEFT and BOTTOM-RIGHT corners.
+
+========================================================
+A4. THÁM TỬ SỐ — TIỆM BÁNH PHÂN SỐ
+========================================================
+
+--- 7 --- lưu tên: canh_tt_phanso_sau.png
+BACK layer: inside a cute pastel-pink bakery. Wall shelves full of
+cakes, cupcakes and pies, pink-and-white striped wallpaper, a window,
+bunting flags, warm cozy lights, wooden floor in the lower part.
+Center of the image stays an open floor area.
+
+--- 8 --- lưu tên: canh_tt_phanso_truoc.png
+FRONT layer (transparent PNG, empty center): a glass display counter
+with cupcakes and cake slices running along the BOTTOM edge (only the
+lowest 18% of the image), and three pendant lamps hanging down from
+the TOP edge.
+
+========================================================
+A5. THÁM TỬ SỐ — BẢO TÀNG HÌNH KHỐI
+========================================================
+
+--- 9 --- lưu tên: canh_tt_hinh_sau.png
+BACK layer: a grand museum hall. Shiny marble floor in the lower
+part, white columns along the walls, big framed paintings of simple
+geometric shapes (a triangle, a square, a circle), a glowing blue
+hexagonal gem on a white pedestal under a spotlight on the right.
+Center stays an open marble floor.
+
+--- 10 --- lưu tên: canh_tt_hinh_truoc.png
+FRONT layer (transparent PNG, empty center): two thick white marble
+columns standing at the far LEFT and far RIGHT edges (cut by the
+edges), a red velvet rope barrier with brass posts at the BOTTOM-LEFT
+and BOTTOM-RIGHT corners.
+
+========================================================
+A6. THÁM TỬ SỐ — NHÀ GA ĐO LƯỜNG
+========================================================
+
+--- 11 --- lưu tên: canh_tt_do_sau.png
+BACK layer: an old-fashioned train station. Arched glass-and-iron
+roof, a red-and-cream train standing on the LEFT side, a platform
+with a yellow safety line in the lower part, a big station clock
+hanging from the roof, a departure board on the right.
+Center stays an open platform.
+
+--- 12 --- lưu tên: canh_tt_do_truoc.png
+FRONT layer (transparent PNG, empty center): a dark steel pillar at
+the far RIGHT edge, a wooden station bench at the BOTTOM-LEFT corner,
+soft white steam drifting along the BOTTOM edge.
+
+========================================================
+A7. ĐÀN TAY — SÂN KHẤU HÒA NHẠC
+========================================================
+
+--- 13 --- lưu tên: canh_dantay_sau.png
+BACK layer: a concert stage seen from the audience. A huge LED
+screen wall with purple, pink and blue light patterns, colorful
+spotlight beams crossing the air, a dark glossy stage floor in the
+lower part. Center stays an open stage.
+
+--- 14 --- lưu tên: canh_dantay_truoc.png
+FRONT layer (transparent PNG, empty center): heavy red velvet stage
+curtains hanging at the LEFT and RIGHT edges with gold tassels, a
+scalloped red curtain valance across the TOP border, dark silhouettes
+of an audience with raised hands along the BOTTOM edge only.
+
+========================================================
+A8. NGƯỜI NHỆN BẮT MUỖI — PHÒNG NGỦ BAN ĐÊM
+========================================================
+
+--- 15 --- lưu tên: canh_nhen_sau.png
+BACK layer: a child's bedroom at night. Dark blue walls, a window
+with a big moon and stars on the upper right, a bed with a blue
+blanket on the left, shelves with toy shapes, a soft orange
+night-light glow, wooden floor in the lower part.
+Center stays an open floor area.
+
+--- 16 --- lưu tên: canh_nhen_truoc.png
+FRONT layer (transparent PNG, empty center): a white mosquito net
+(bed canopy net) draping down from the TOP-LEFT and TOP-RIGHT corners
+along the side edges, a warm glowing bedside lamp at the BOTTOM-LEFT
+corner, a teddy bear shape at the BOTTOM-RIGHT corner.
+
+========================================================
+A9. KIẾM ÁNH SÁNG — LÂU ĐÀI ĐÊM PHÉP THUẬT
+========================================================
+
+--- 17 --- lưu tên: canh_kiem_sau.png
+BACK layer: a magical night battlefield. Green-and-blue aurora in
+the starry sky, a distant fantasy castle silhouette with glowing
+windows, glowing crystal mountains, dark rocky ground in the lower
+part. Center stays open ground.
+
+--- 18 --- lưu tên: canh_kiem_truoc.png
+FRONT layer (transparent PNG, empty center): big glowing cyan and
+purple crystals rising from the BOTTOM-LEFT and BOTTOM-RIGHT corners,
+dark rocks, a band of magical mist along the BOTTOM edge, a few
+floating glowing sparks near the side edges.
+
+========================================================
+A10. NHẢY THEO VIDEO — SÂN KHẤU NHẢY NEON
+========================================================
+
+--- 19 --- lưu tên: canh_nhay_sau.png
+BACK layer: a neon dance-battle stage like a dance game arena. A
+giant LED grid wall with pink, cyan, yellow and blue squares, laser
+beams, glossy reflective dance floor with light stripes in the lower
+part. Center stays an open dance floor.
+
+--- 20 --- lưu tên: canh_nhay_truoc.png
+FRONT layer (transparent PNG, empty center): big black speaker stacks
+at the BOTTOM-LEFT and BOTTOM-RIGHT corners, colored laser beams
+shooting from the TOP corners, dark silhouettes of a dancing crowd
+along the BOTTOM edge only.
+
+
+--------------------------------------------------------
+TIN NHẮN MỞ ĐẦU B — ĐỒ THÁM TỬ (cuộc trò chuyện MỚI)
+--------------------------------------------------------
+I need a few 2D cartoon accessory images for a children's camera
+game. They will be placed ON TOP of a real child's face/hand from
+the webcam, so each one must be a single object, straight-on FRONT
+view, perfectly centered, with a FULLY TRANSPARENT background (PNG
+with alpha), no shadow, no text, no frame. Style: cute flat vector
+cartoon, warm colors, clean dark outlines, simple shading.
+Square 1024x1024 unless I say otherwise. Follow my exact position
+rules for each image. Confirm, then wait for my list.
+
+========================================================
+B. THÁM TỬ SỐ — ĐỒ HÓA TRANG (5 hình)
+========================================================
+
+--- 21 --- lưu tên: tt_mu.png
+A classic detective deerstalker hat (brown-and-tan checkered
+tweed, front and back visors, ear flaps tied with a little bow on
+top), FRONT view, symmetrical. The hat is about 75% of the image
+width, centered horizontally. The BOTTOM edge of the hat brim sits
+exactly at 80% of the image height (so the hat sits on top of a head).
+
+--- 22 --- lưu tên: tt_kinh.png
+Round detective eyeglasses with thin dark-brown frames, FRONT view,
+image size 1536x1024. The two lens centers are at 30% and 70% of the
+image width, both at 50% of the height. The lens areas are EMPTY and
+TRANSPARENT (only a tiny white shine mark), so the child's eyes show
+through. No arms/temples visible.
+
+--- 23 --- lưu tên: tt_rau.png
+A fun curly dark-brown mustache (handlebar style, curls at both
+ends), FRONT view, centered, about 80% of the image width, image size
+1536x1024, nothing else.
+
+--- 24 --- lưu tên: tt_kinhlup.png
+A detective magnifying glass with a gold metal ring and a dark wooden
+handle. Strict layout: the CENTER of the round lens is at 35% of the
+width and 35% of the height; the lens diameter is 50% of the image
+width; the handle points straight toward the BOTTOM-RIGHT corner at
+45 degrees. The glass inside the ring is EMPTY and TRANSPARENT except
+one small white shine arc.
+
+--- 25 --- lưu tên: tt_hop.png
+A mysterious "clue box": a small cardboard box with a lid, tied with
+string, a red wax seal with a white question mark on the front,
+a few sparkles around it. Centered, about 80% of the image size.

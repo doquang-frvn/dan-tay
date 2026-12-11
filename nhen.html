@@ -121,6 +121,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 </div>
 
 <script src="nhac.js"></script>
+<script src="canh.js"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -547,13 +548,22 @@ function frame(now){
   const dt=lastT?Math.min(50,now-lastT):16;lastT=now;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,W,H);
+  /* lên mức cao: cả màn hình nhún theo nhịp nhạc, phách mạnh thì chớp sáng viền */
+  const lv=playing?(timeLeft>40?1:timeLeft>15?2:3):1,bt=lv>1?Nhac.beat():null;
+  let bump=0;
+  if(bt){bump=Math.pow(1-bt.phase,3)*(lv===3?(bt.strong?.035:.022):.012);
+    ctx.translate(W/2,H/2);ctx.scale(1+bump,1+bump);ctx.rotate(lv===3&&bt.strong?Math.sin(now/90)*bump*.25:0);ctx.translate(-W/2,-H/2);}
   if(mode==="cam"&&video.videoWidth){
     const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s;
     ctx.save();
     if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
     ctx.drawImage(video,(W-dw)/2,(H-dh)/2,dw,dh);
     ctx.restore();
-    ctx.fillStyle="rgba(8,10,24,.46)";ctx.fillRect(0,0,W,H);
+    /* cảnh 3D: lớp sau phủ quanh bé (khoét vùng người để bé luôn rõ nét), lớp trước nhòe ở mép */
+    Canh.updateMask(video,now,mirror,W,H);
+    {const m=Canh.hasMask();Canh.back(ctx,W,H,"nhen",{alpha:m?.62:.3,dim:.28,useMask:true});
+     if(!m){ctx.fillStyle="rgba(10,12,26,.22)";ctx.fillRect(0,0,W,H);}
+     Canh.front(ctx,W,H,"nhen",{alpha:.9});}
     if(landmarker&&video.currentTime!==lastVideoTime&&!document.hidden){
       lastVideoTime=video.currentTime;
       try{processHands(landmarker.detectForVideo(video,now),now);}catch(e){console.error(e);}
@@ -608,6 +618,10 @@ function frame(now){
   for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.16;p.life-=.03;
     ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,3.5,0,7);ctx.fill();}
   ctx.globalAlpha=1;
+  if(bt&&bump>.004){ctx.setTransform(dpr,0,0,dpr,0,0);
+    const cols=lv===3?["255,79,163","90,184,255","255,212,94"]:["120,200,255"],c=cols[Math.floor(now/400)%cols.length];
+    const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);g.addColorStop(0,"rgba("+c+",0)");g.addColorStop(1,"rgba("+c+","+Math.min(.5,bump*14)+")");
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
   if(comboT&&now-comboT>1200){$("combo").hidden=true;comboT=0;}
 }
 
@@ -666,8 +680,9 @@ $("b-cam").onclick=async()=>{
   try{
     btn.textContent="Đang tải bộ nhận diện bàn tay…";
     const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-    const {FilesetResolver,HandLandmarker}=await import(base+"/vision_bundle.mjs");
+    const {FilesetResolver,HandLandmarker,ImageSegmenter}=await import(base+"/vision_bundle.mjs");
     const files=await FilesetResolver.forVisionTasks(base+"/wasm");
+    Canh.initSegmenter(files,ImageSegmenter);   /* tải nền, không chờ */
     const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2});
     try{landmarker=await HandLandmarker.createFromOptions(files,opt("GPU"));}
     catch(_){landmarker=await HandLandmarker.createFromOptions(files,opt("CPU"));}
