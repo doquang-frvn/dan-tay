@@ -277,7 +277,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 </div>
 
 <script src="nhac.js"></script>
-<script src="giong.js?v=2"></script>
+<script src="giong.js?v=3"></script>
 <script src="toan-de.js"></script>
 <script src="canh.js"></script>
 <script src="gioihan.js"></script>
@@ -1106,6 +1106,8 @@ function drawCostume(now){
 /* ============ Kính lúp trong tay bé ============ */
 let magHand="R",LENS=null;
 function getLens(now){
+  /* chỉ cầm kính lúp lúc đi soi dấu vết (hoặc đang ở bản đồ); vào bài toán thì buông kính, dùng bàn tay */
+  if(MC&&!(MC.kind==="search"&&MC.sk==="soi"))return null;
   if(mode==="cam"){
     if(!costume||!body||now-body.t>500)return null;
     const P=body.P,T=body.b.torso,cand=["L","R"].filter(k=>cursors[k]&&now-cursors[k].t<350);

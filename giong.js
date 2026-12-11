@@ -72,7 +72,15 @@ function guide(){
     return "Máy chưa có giọng đọc tiếng Việt. Vào Settings → Time & language → Speech → Add voices → Vietnamese, rồi mở lại trang (Microsoft Edge đọc tiếng Việt tốt nhất).";
   return "Máy chưa có giọng đọc tiếng Việt. Hãy cài giọng Tiếng Việt trong phần Chuyển văn bản thành giọng nói của máy.";
 }
-window.GIONG={
+/* iPhone/iPad: loa chỉ chịu đọc sau khi speak() được gọi NGAY TRONG một cú chạm.
+   Cú chạm đầu tiên trên trang: đọc một câu rỗng để mở khóa, từ đó về sau đọc thoải mái. */
+let unlocked=false;
+function unlock(){
+  if(unlocked)return;unlocked=true;
+  try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.rate=2;speechSynthesis.speak(u);}catch(e){}
+}
+for(const ev of ["pointerdown","touchend","click"])window.addEventListener(ev,unlock,{once:false,capture:true,passive:true});
+window.GIONG={unlock,
   /* gắn giọng vào câu đọc; trả false nếu máy không có giọng của ngôn ngữ đó */
   set(u,lang){u.lang=lang;const v=pick(lang);if(v){u.voice=v;return true;}return false;},
   has(lang){return !!pick(lang);},

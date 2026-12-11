@@ -42,7 +42,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-family:var(--display);font-weight:800;font-size:21px;backdrop-filter:blur(8px)}
 #hearts{color:#ff6b6b;letter-spacing:3px}
 
-#banner{position:fixed;left:50%;top:18%;transform:translateX(-50%);text-align:center;pointer-events:none;
+#banner{position:fixed;left:50%;top:18%;transform:translateX(-50%);text-align:center;cursor:pointer;
   background:var(--panel);border:2px solid var(--accent);border-radius:22px;padding:12px 28px;backdrop-filter:blur(8px)}
 #banner .en{font-family:var(--display);font-weight:800;font-size:clamp(34px,7vw,54px);color:var(--accent)}
 #banner .vi{font-size:clamp(19px,4vw,26px);color:var(--ink)}
@@ -105,7 +105,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
 <script src="nhac.js"></script>
 <script src="tu-vung.js"></script>
-<script src="giong.js?v=2"></script>
+<script src="giong.js?v=3"></script>
 <script src="canh.js"></script>
 <script src="gioihan.js"></script>
 <script>
@@ -222,11 +222,14 @@ function killMonster(m,how){
   burst(m.x,m.y,m.c,22);zap(m.x,m.y);sndKill();
   showWord(m.word);
 }
+let lastWord=null;
 function showWord(w){
-  const b=$("banner");b.querySelector(".en").textContent=w[0].toUpperCase();
+  lastWord=w;const b=$("banner");b.querySelector(".en").textContent=w[0].toUpperCase();
   b.querySelector(".vi").textContent=w[1];b.hidden=false;bannerT=performance.now();
   say(w[0],w[1]);
 }
+/* chạm vào chữ: đọc lại từ (và giữ chữ hiện thêm chút nữa) */
+$("banner").addEventListener("pointerdown",e=>{e.stopPropagation();if(lastWord){GIONG.unlock();say(lastWord[0],lastWord[1]);bannerT=performance.now();}});
 let flash=0;
 function hurt(m){
   m.dead=true;burst(m.x,m.y,"#ff6b6b",16);sndHurt();flash=1;
