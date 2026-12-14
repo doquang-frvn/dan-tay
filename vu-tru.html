@@ -615,7 +615,9 @@ function launchBuild(){
   const sun=new THREE.DirectionalLight(0xfff2dc,1.7);sun.position.set(3e4,5e4,2e4);Lsc.add(sun);
   /* Trái Đất bên dưới (thấy độ cong khi lên cao) */
   const E=new THREE.Mesh(new THREE.SphereGeometry(60000,64,48),new THREE.MeshBasicMaterial({map:tex("vt_earth_day.jpg"),fog:false,transparent:true,opacity:0}));LA.earthM=E.material;
-  E.position.y=-60000;E.rotation.z=Math.PI/2;E.rotation.y=1.1;Lsc.add(E);
+  E.position.y=-60000;E.rotation.z=Math.PI/2;E.rotation.y=1.1;Lsc.add(E);LA.earthG=E;
+  const EC=new THREE.Mesh(new THREE.SphereGeometry(60700,64,48),new THREE.MeshBasicMaterial({map:tex("vt_earth_clouds.png"),transparent:true,opacity:0,depthWrite:false,fog:false}));
+  EC.position.y=-60000;EC.rotation.z=Math.PI/2;Lsc.add(EC);LA.earthC=EC;
   const rim=new THREE.Mesh(new THREE.SphereGeometry(62600,64,48),new THREE.MeshBasicMaterial({color:0x4f9aff,transparent:true,opacity:.22,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
   rim.position.y=-60000;Lsc.add(rim);LA.rimM=rim.material;
   /* sao (hiện dần khi trời tối) */
@@ -636,18 +638,43 @@ function launchBuild(){
    tw.position.set(-8,0,0);Lsc.add(tw);}
   /* tên lửa */
   LR=new THREE.Group();Lsc.add(LR);
-  const white=new THREE.MeshPhongMaterial({color:0xf4f6fa,shininess:40}),orange=new THREE.MeshPhongMaterial({color:0xff7a2f});
-  const body=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,26,24),white);body.position.y=15;LR.add(body);
-  const nose=new THREE.Mesh(new THREE.ConeGeometry(2.2,7,24),orange);nose.position.y=31.5;LR.add(nose);
-  const band=new THREE.Mesh(new THREE.CylinderGeometry(2.25,2.25,1.6,24),red);band.position.y=20;LR.add(band);
-  for(let k=0;k<4;k++){const f=new THREE.Mesh(new THREE.BoxGeometry(.4,6,3.4),orange);const a=k*Math.PI/2;
-    f.position.set(Math.cos(a)*2.8,4.2,Math.sin(a)*2.8);f.rotation.y=-a;LR.add(f);}
-  {const nz=new THREE.Mesh(new THREE.ConeGeometry(1.5,2.6,18),dark);nz.position.y=1;LR.add(nz);}
+  const bodyTex=(()=>{const c=document.createElement("canvas");c.width=256;c.height=512;const x=c.getContext("2d");
+    x.fillStyle="#f6f8fb";x.fillRect(0,0,256,512);
+    x.fillStyle="rgba(0,0,0,.06)";for(let i=0;i<4;i++)x.fillRect(i*64,0,2,512);
+    for(const y of [120,250,384])x.fillRect(0,y,256,2);
+    x.fillStyle="#c23b2e";x.fillRect(0,96,256,34);
+    x.fillStyle="#ffd84a";for(let i=0;i<8;i++){x.save();x.translate(16+i*32,113);x.beginPath();
+      for(let k=0;k<5;k++){x.lineTo(Math.cos((k*4*Math.PI/5)-Math.PI/2)*7,Math.sin((k*4*Math.PI/5)-Math.PI/2)*7);}x.closePath();x.fill();x.restore();}
+    x.fillStyle="#1c2740";for(let i=0;i<4;i++){x.beginPath();x.arc(32+i*64,60,11,0,7);x.fill();
+      x.strokeStyle="#9fb6d8";x.lineWidth=4;x.beginPath();x.arc(32+i*64,60,13,0,7);x.stroke();
+      x.fillStyle="rgba(170,210,255,.8)";x.beginPath();x.arc(28+i*64,56,4,0,7);x.fill();x.fillStyle="#1c2740";}
+    x.fillStyle="#2c3442";x.fillRect(0,468,256,44);
+    x.fillStyle="rgba(255,255,255,.25)";x.fillRect(0,468,256,4);
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;})();
+  const white=new THREE.MeshPhongMaterial({map:bodyTex,shininess:55,specular:0x99a4b4}),orange=new THREE.MeshPhongMaterial({color:0xff7a2f,shininess:35,specular:0x663311});
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.3,26,32),white);body.position.y=15;LR.add(body);
+  {const c=document.createElement("canvas");c.width=64;c.height=128;const x=c.getContext("2d");
+   const g=x.createLinearGradient(0,0,0,128);g.addColorStop(0,"#ffffff");g.addColorStop(.25,"#ffb36a");g.addColorStop(1,"#e85f1e");x.fillStyle=g;x.fillRect(0,0,64,128);
+   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+   const nose=new THREE.Mesh(new THREE.ConeGeometry(2.2,7.5,32),new THREE.MeshPhongMaterial({map:t,shininess:70,specular:0x886644}));nose.position.y=31.6;LR.add(nose);}
+  {const col=new THREE.Mesh(new THREE.CylinderGeometry(2.26,2.26,1.4,32),new THREE.MeshPhongMaterial({color:0x2c3442}));col.position.y=27.6;LR.add(col);}
+  for(let k=0;k<4;k++){const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(3.1,-3.4);sh.lineTo(3.1,-5.6);sh.lineTo(0,-6.4);sh.closePath();
+    const f=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.34,bevelEnabled:true,bevelThickness:.1,bevelSize:.1,bevelSegments:2}),orange);
+    const a=k*Math.PI/2;f.position.set(Math.cos(a)*2.1,7.6,Math.sin(a)*2.1);f.rotation.y=-a+Math.PI/2;LR.add(f);}
+  {const nz=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.7,2.8,24,1,true),new THREE.MeshPhongMaterial({color:0x3a414c,shininess:90,specular:0xaab2c0,side:THREE.DoubleSide}));nz.position.y=.9;LR.add(nz);
+   const nzin=new THREE.Mesh(new THREE.CylinderGeometry(.85,1.6,2.7,24,1,true),new THREE.MeshBasicMaterial({color:0xff6a1a,side:THREE.BackSide,fog:false}));nzin.position.y=.9;LR.add(nzin);}
+  const flameTex=(()=>{const c=document.createElement("canvas");c.width=64;c.height=256;const x=c.getContext("2d");
+    const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(.3,"rgba(255,224,120,.95)");
+    g.addColorStop(.6,"rgba(255,140,40,.8)");g.addColorStop(.85,"rgba(255,70,20,.35)");g.addColorStop(1,"rgba(255,40,10,0)");
+    x.fillStyle=g;x.fillRect(0,0,64,256);return new THREE.CanvasTexture(c);})();
   const mkFlame=(r,sx,sy)=>{const g=new THREE.Group();g.position.set(sx,sy,0);
-    const o=new THREE.Mesh(new THREE.ConeGeometry(r,r*6,16,1,true),new THREE.MeshBasicMaterial({color:0xffb23a,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
-    o.rotation.x=Math.PI;o.position.y=-r*3;g.add(o);
-    const i2=new THREE.Mesh(new THREE.ConeGeometry(r*.55,r*4,12,1,true),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
-    i2.rotation.x=Math.PI;i2.position.y=-r*2;g.add(i2);g.visible=false;LR.add(g);LA.flames.push(g);return g;};
+    const mk=(rr,len,op)=>{const m=new THREE.Mesh(new THREE.ConeGeometry(rr,len,20,6,true),
+      new THREE.MeshBasicMaterial({map:flameTex,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+      m.rotation.x=Math.PI;m.position.y=-len/2;g.add(m);return m;};
+    mk(r*1.15,r*8,.85);mk(r*.72,r*5.5,.95);mk(r*.4,r*3.6,1);
+    const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex("rgba(255,230,160,.9)","rgba(255,120,30,.5)"),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+    gl.scale.set(r*5,r*5,1);gl.position.y=-r*.6;g.add(gl);
+    g.visible=false;LR.add(g);LA.flames.push(g);return g;};
   mkFlame(1.7,0,0);
   for(const sx of [-3.4,3.4]){const bg=new THREE.Group();bg.position.x=sx;
     const b1=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,15,18),white.clone());b1.position.y=7.5;bg.add(b1);
@@ -657,8 +684,8 @@ function launchBuild(){
   LA.glowL=new THREE.PointLight(0xff9a3a,0,500);LA.glowL.position.y=-2;LR.add(LA.glowL);
   /* khói */
   const pt=puffTex();
-  for(let i=0;i<80;i++){const m=new THREE.SpriteMaterial({map:pt,color:0xe8e4de,transparent:true,opacity:0,depthWrite:false,fog:false});
-    const s=new THREE.Sprite(m);s.visible=false;Lsc.add(s);LA.smoke.push({s,v:new THREE.Vector3(),life:0,max:1,sc:1});}
+  for(let i=0;i<110;i++){const m=new THREE.SpriteMaterial({map:pt,color:0xe8e4de,transparent:true,opacity:0,depthWrite:false,fog:false,rotation:Math.random()*6.283});
+    const s=new THREE.Sprite(m);s.visible=false;Lsc.add(s);LA.smoke.push({s,v:new THREE.Vector3(),life:0,max:1,sc:1,rs:(Math.random()-.5)*1.2});}
   /* mây */
   for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(400+Math.random()*500,180+Math.random()*160),
     new THREE.MeshBasicMaterial({map:pt,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide,fog:false}));
@@ -667,7 +694,7 @@ function launchBuild(){
 const LCAMS=["🏞️ Từ bệ phóng","🎥 Soi từ ngoài","🛰️ Từ đầu tàu","👨‍🚀 Trong buồng lái"];
 function launchStart(){
   if(!Lsc)launchBuild();
-  LA.t=-6.8;LA.h=0;LA.v=0;LA.px=0;LA.pit=0;LA.cam=0;LA.auto=true;LA.evt={};LA.engine=false;LA.done=false;
+  LA.t=-8.4;LA.h=0;LA.cd=6;LA.v=0;LA.px=0;LA.pit=0;LA.cam=0;LA.auto=true;LA.evt={};LA.engine=false;LA.done=false;
   LR.position.set(0,0,0);LR.rotation.set(0,0,0);
   for(const b of LA.boost){b.on=true;b.vy=0;b.g.visible=true;b.g.position.y=0;b.g.rotation.set(0,0,0);if(b.g.parent!==LR){Lsc.remove(b.g);LR.add(b.g);b.g.position.x=b.g.userData.sx||b.g.position.x;}}
   LA.boost[0].g.position.x=-3.4;LA.boost[1].g.position.x=3.4;
@@ -675,7 +702,7 @@ function launchStart(){
   LA.ground.material.opacity=1;LA.stars.material.opacity=0;
   document.querySelectorAll("#tags .tag").forEach(t=>t.hidden=true);
   $("l-ph").textContent="🚦 Đếm ngược…";$("l-alt").textContent="Bé đếm cùng nhé!";$("l-cam").textContent=LCAMS[0];
-  say("Chào mừng tới bãi phóng! Tàu vũ trụ đã nạp đầy nhiên liệu. Đếm ngược cùng con nhé: năm... bốn... ba... hai... một... Phóng!");
+  say("Chào mừng tới bãi phóng! Tàu vũ trụ đã nạp đầy nhiên liệu. Đếm ngược cùng con nhé!");
 }
 function lev(k,fn){if(!LA.evt[k]){LA.evt[k]=1;fn();}}
 function launchCam(now,dt){
@@ -684,7 +711,7 @@ function launchCam(now,dt){
     if(want!==LA.cam){LA.cam=want;$("l-cam").textContent=LCAMS[want];}}
   $("l-cock").hidden=LA.cam!==3;
   if(LA.cam===0){Lcam.position.set(120,9,150);Lcam.lookAt(rp.x,rp.y+16,rp.z);
-    const d=Lcam.position.distanceTo(rp);Lcam.fov=clamp(9000/d,7,55);}
+    const d=Lcam.position.distanceTo(rp);Lcam.fov=clamp(6200/d,7,42);}
   else if(LA.cam===1){const a=now/5200;Lcam.position.set(rp.x+Math.cos(a)*62,rp.y+20,rp.z+Math.sin(a)*62);Lcam.lookAt(rp.x,rp.y+13,rp.z);Lcam.fov=52;}
   else if(LA.cam===2){Lcam.position.set(rp.x+Math.sin(LA.pit)*6,rp.y+37,rp.z+4.5);Lcam.lookAt(rp.x,rp.y-800,rp.z);Lcam.fov=74;}
   else{Lcam.position.set(rp.x,rp.y+30,rp.z);v3.set(Math.sin(LA.pit),Math.cos(LA.pit),0);Lcam.lookAt(rp.x+v3.x*900,rp.y+30+v3.y*900,rp.z);Lcam.fov=70;}
@@ -697,11 +724,13 @@ function launchTick(dt,now){
   if(Lcam.aspect!==innerWidth/innerHeight){Lcam.aspect=innerWidth/innerHeight;Lcam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);}
   LA.t+=dt;
   const cnt=$("cnt");
-  if(LA.t<0){const n=Math.ceil(-LA.t);cnt.hidden=n>5;cnt.classList.remove("go");cnt.textContent=n;}
-  else if(LA.t<1.6){cnt.hidden=false;cnt.classList.add("go");cnt.textContent="🔥 PHÓNG!";}
+  if(LA.t<0){const n=Math.ceil(-LA.t);cnt.hidden=n>5;cnt.classList.remove("go");cnt.textContent=n;
+    if(n<=5&&n<LA.cd){LA.cd=n;say(["một","hai","ba","bốn","năm"][n-1]);}
+    if(LA.t>-2&&!LA.engine){LA.engine=true;$("l-ph").textContent="🔥 Khai hỏa động cơ!";}
+  }
+  else if(LA.t<1.6){cnt.hidden=false;cnt.classList.add("go");cnt.textContent="🔥 PHÓNG!";lev("go",()=>{say("Phóng!");$("l-ph").textContent="🔥 Rời bệ phóng!";});}
   else cnt.hidden=true;
   if(LA.t>=0&&!LA.done){
-    if(!LA.engine){LA.engine=true;$("l-ph").textContent="🔥 Rời bệ phóng!";}
     const a=20+Math.min(55,LA.t*2.4);LA.v+=a*dt;
     LA.pit=clamp((LA.h-1500)/12000,0,1)*1.05;
     LA.h+=LA.v*Math.cos(LA.pit)*dt;LA.px+=LA.v*Math.sin(LA.pit)*dt;
@@ -721,17 +750,21 @@ function launchTick(dt,now){
     b.g.rotation.z+=dt*1.4;b.g.rotation.x+=dt*.6;if(b.g.position.y<LA.h-9000||b.g.position.y<2)b.g.visible=false;}
   /* lửa động cơ */
   for(const f of LA.flames)if(f.visible!==LA.engine&&(f===LA.flames[0]||!LA.evt.sep))f.visible=LA.engine;
-  if(LA.engine){const k=1+Math.random()*.35;for(const f of LA.flames)if(f.visible)f.scale.set(1,k,1);LA.glowL.intensity=4+Math.random()*2;}
+  if(LA.engine){const vac=clamp(LA.h/30000,0,1),k=1+Math.random()*.3+vac*.4,w=1+vac*.9;
+    for(const f of LA.flames)if(f.visible)f.scale.set(w+Math.random()*.08,k,w+Math.random()*.08);
+    LA.glowL.intensity=4.5+Math.random()*2.5;}
   else LA.glowL.intensity=0;
   /* khói */
-  if(LA.engine&&LA.h<16000){let n=3;for(const p of LA.smoke){if(p.life>0)continue;if(n--<=0)break;
-    const low=LA.h<160;
-    p.life=p.max=(low?3.2:2.2)+Math.random()*2.4;p.sc=low?8+Math.random()*7:3+Math.random()*3;p.s.position.set(LA.px+(Math.random()-.5)*4,Math.max(2,LA.h-8),(Math.random()-.5)*4);
-    const a=Math.random()*6.283,sp=low?22+Math.random()*26:4;
-    p.v.set(Math.cos(a)*sp,low?2+Math.random()*6:-26-Math.random()*20,Math.sin(a)*sp);p.s.visible=true;}}
+  if(LA.engine&&LA.h<16000){const low=LA.h<160;let n=low?6:3;for(const p of LA.smoke){if(p.life>0)continue;if(n--<=0)break;
+    p.life=p.max=(low?3.6:2.2)+Math.random()*2.6;p.sc=low?8+Math.random()*8:3+Math.random()*3;
+    p.hot=Math.random()<.45;p.s.material.color.set(p.hot?0xffe8c8:(Math.random()<.5?0xf2efe9:0xcfc9bf));
+    p.s.position.set(LA.px+(Math.random()-.5)*4,Math.max(2,LA.h-8),(Math.random()-.5)*4);
+    const a=Math.random()*6.283,sp=low?24+Math.random()*30:4;
+    p.v.set(Math.cos(a)*sp,low?2+Math.random()*7:-26-Math.random()*20,Math.sin(a)*sp);p.s.visible=true;}}
   for(const p of LA.smoke){if(p.life<=0)continue;p.life-=dt;const k=p.life/p.max;
-    p.s.position.addScaledVector(p.v,dt);p.v.multiplyScalar(1-.6*dt);
-    const sc=p.sc*(1.6-k);p.s.scale.set(sc*2,sc*2,1);p.s.material.opacity=.6*k;
+    p.s.position.addScaledVector(p.v,dt);p.v.multiplyScalar(1-.6*dt);p.s.material.rotation+=p.rs*dt;
+    if(p.hot&&k<.72){p.hot=false;p.s.material.color.set(0xd9d4cb);}
+    const sc=p.sc*(1.7-k);p.s.scale.set(sc*2,sc*2,1);p.s.material.opacity=.62*k;
     if(p.life<=0)p.s.visible=false;}
   /* trời tối dần + mặt đất mờ dần */
   const k=clamp(LA.h/30000,0,1);
@@ -739,7 +772,8 @@ function launchTick(dt,now){
   if(Lsc.fog){Lsc.fog.color.copy(Lsc.background);Lsc.fog.far=14000+LA.h*3;}
   LA.stars.material.opacity=k;
   LA.ground.material.opacity=clamp(1-(LA.h-18000)/12000,0,1);
-  const ek=clamp((LA.h-5000)/9000,0,1);LA.earthM.opacity=ek;LA.rimM.opacity=.22*ek;
+  const ek=clamp((LA.h-5000)/9000,0,1);LA.earthM.opacity=ek;LA.rimM.opacity=.22*ek;LA.earthC.material.opacity=.75*ek;
+  LA.earthG.rotation.y+=dt*.012;LA.earthC.rotation.y+=dt*.016;
   for(const m of LA.clouds)m.material.opacity=.5*clamp(1-(LA.h-14000)/8000,0,1);
   /* HUD */
   if(LA.t>=0)$("l-alt").textContent="Độ cao: "+(LA.h*2/1000).toFixed(LA.h<5000?1:0).replace(".",",")+" km · Tốc độ: "+Math.round(LA.v*7.2).toLocaleString("vi-VN")+" km/h";
