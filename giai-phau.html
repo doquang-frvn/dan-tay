@@ -119,7 +119,7 @@ const LAYERS=[
   {x:700,y:600,vi:"Xương chân",en:"leg bones",t:"Xương chân to và chắc như cột nhà để đỡ 8 tấn cơ thể.",f:"Xương đùi Ti-rếch dài hơn một mét."},
   {x:320,y:372,vi:"Xương đuôi",en:"tail bones",t:"Đuôi có khoảng 40 đốt xương nhỏ dần về phía chóp.",f:"Đuôi dài gần bằng nửa cơ thể."}]},
  {id:"noitang",vi:"Nội tạng",en:"organs",ic:"🫀",say:"Bên trong cùng là nội tạng. Mỗi bộ phận có một nhiệm vụ riêng để giữ cho cơ thể sống.",parts:[
-  {x:1385,y:215,vi:"Não",en:"brain",t:"Não điều khiển cả cơ thể: nhìn, ngửi, đi lại. Não Ti-rếch nhỏ nhưng phần ngửi mùi rất to.",f:"Nó ngửi thấy con mồi từ cách xa hàng ki-lô-mét.",img:"nao"},
+  {x:1330,y:196,vi:"Não",en:"brain",t:"Não điều khiển cả cơ thể: nhìn, ngửi, đi lại. Não Ti-rếch nhỏ nhưng phần ngửi mùi rất to.",f:"Nó ngửi thấy con mồi từ cách xa hàng ki-lô-mét.",img:"nao"},
   {x:1190,y:298,vi:"Khí quản",en:"windpipe",t:"Khí quản là ống dẫn không khí từ mũi xuống phổi. Bên cạnh là thực quản dẫn thức ăn xuống dạ dày.",f:"Con cũng có hai ống này trong cổ."},
   {x:1025,y:385,vi:"Phổi",en:"lungs",t:"Hai lá phổi hít không khí vào, lấy ô-xi đưa vào máu và thở khí bẩn ra.",f:"Phổi khủng long giống phổi chim, thở rất khỏe.",img:"phoi"},
   {x:1097,y:400,vi:"Tim",en:"heart",t:"Tim là cái bơm, đập thình thịch để đẩy máu đi nuôi khắp cơ thể.",f:"Tim Ti-rếch to bằng cả cái tủ lạnh nhỏ!",img:"tim"},
@@ -153,18 +153,49 @@ ctl.minAzimuthAngle=-1.05;ctl.maxAzimuthAngle=1.05;ctl.minPolarAngle=1.05;ctl.ma
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(26,14),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));fl.rotation.x=-Math.PI/2;fl.position.y=-2.45;scene.add(fl);
  const c2=document.createElement("canvas");c2.width=c2.height=128;const x2=c2.getContext("2d"),g2=x2.createRadialGradient(64,64,4,64,64,64);g2.addColorStop(0,"rgba(0,0,0,.6)");g2.addColorStop(1,"rgba(0,0,0,0)");x2.fillStyle=g2;x2.fillRect(0,0,128,128);
  const sh=new THREE.Mesh(new THREE.PlaneGeometry(11,2.6),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c2),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.set(-.3,-2.42,0);scene.add(sh);}
+scene.add(new THREE.AmbientLight(0xffffff,.62));
+{const d1=new THREE.DirectionalLight(0xfff2dc,.95);d1.position.set(6,9,11);scene.add(d1);
+ const d2=new THREE.DirectionalLight(0x9db8ff,.3);d2.position.set(-7,-2,-9);scene.add(d2);}
 const TL=new THREE.TextureLoader(),model=new THREE.Group();scene.add(model);
 const geo=new THREE.PlaneGeometry(PW,PH);
-/* mỗi lớp: mặt trước + mặt sau (lật ngược) cách nhau một khoảng → xoay nghiêng thấy có bề dày */
-const HALF=[.62,.46,.3,.0];           /* nửa bề dày của từng lớp: da ngoài cùng, nội tạng ở giữa */
+/* ===== KHỐI 3D THỔI PHỒNG =====
+   Lấy đường viền từ độ trong của ảnh, tính "độ sâu vào trong thân" cho từng điểm,
+   chỗ càng giữa thân càng phồng dày ra hai bên (z = K·căn(độ sâu)) → thân tròn như mô hình thật,
+   rồi dán chính tấm ảnh lên khối làm texture. Da dày nhất, cơ mỏng hơn nằm trong da. */
+const PUFF={da:1.1,co:.82};
+function buildPuff(L,tex,K){
+  const img=tex.image,NX=112,NY=75,N=NX*NY;
+  const cv=document.createElement("canvas");cv.width=NX;cv.height=NY;
+  const x=cv.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0,NX,NY);
+  const A=x.getImageData(0,0,NX,NY).data;
+  const D=new Float32Array(N);
+  for(let i=0;i<N;i++)D[i]=A[i*4+3]>26?1e9:0;
+  const at=(ix,iy)=>(ix<0||iy<0||ix>=NX||iy>=NY)?0:D[iy*NX+ix];
+  for(let iy=0;iy<NY;iy++)for(let ix=0;ix<NX;ix++){const i=iy*NX+ix;
+    D[i]=Math.min(D[i],at(ix-1,iy)+1,at(ix,iy-1)+1,at(ix-1,iy-1)+1.4,at(ix+1,iy-1)+1.4);}
+  for(let iy=NY-1;iy>=0;iy--)for(let ix=NX-1;ix>=0;ix--){const i=iy*NX+ix;
+    D[i]=Math.min(D[i],at(ix+1,iy)+1,at(ix,iy+1)+1,at(ix+1,iy+1)+1.4,at(ix-1,iy+1)+1.4);}
+  let dm=0;for(let i=0;i<N;i++)if(D[i]<1e8)dm=Math.max(dm,D[i]);
+  const h=new Float32Array(N);
+  for(let i=0;i<N;i++)h[i]=D[i]>1e8?0:K*Math.sqrt(D[i]/dm);
+  const mk=side=>{
+    const g=new THREE.PlaneGeometry(PW,PH,NX-1,NY-1),pos=g.attributes.position;
+    for(let i=0;i<N;i++)pos.setZ(i,side*h[i]);
+    g.computeVertexNormals();
+    return new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex,transparent:true,alphaTest:.03,
+      color:side>0?0xffffff:0xb9b3aa}));
+  };
+  const f=mk(1),b=mk(-1);L.g.add(f,b);L.meshes.push(f,b);
+  L.hAt=(px,py)=>{const ix=Math.round(px/IW*(NX-1)),iy=Math.round(py/IH*(NY-1));return h[Math.max(0,Math.min(N-1,iy*NX+ix))];};
+}
 LAYERS.forEach((L,i)=>{
-  const t=TL.load("gp_trex_"+L.id+".webp");t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
   L.g=new THREE.Group();model.add(L.g);L.op=1;L.meshes=[];
-  const mk=(z,dark)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.03,side:THREE.DoubleSide,color:dark?0x9a9a9a:0xffffff}));m.position.z=z;L.g.add(m);L.meshes.push(m);return m;};
-  L.front=mk(HALF[i],false);
-  if(HALF[i]>0){mk(-HALF[i],true);
-    /* vài lát mỏng ở giữa để nhìn nghiêng không bị rỗng */
-    for(const k of [.75,.5,.25,0,-.25,-.5,-.75]){const m=mk(HALF[i]*k,true);m.userData.fill=true;}}
+  const tex=TL.load("gp_trex_"+L.id+".webp",t=>{if(PUFF[L.id])buildPuff(L,t,PUFF[L.id]);});
+  tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
+  if(!PUFF[L.id]){ /* xương ở chính giữa, nội tạng hơi nhô ra trước để thấy nằm trong lồng sườn */
+    const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.03,side:THREE.DoubleSide}));
+    m.position.z=L.id==="xuong"?0:.06;L.g.add(m);L.meshes.push(m);
+  }
 });
 const p2w=(x,y,z)=>new THREE.Vector3((x/IW-.5)*PW,(.5-y/IH)*PH,z);
 
@@ -285,7 +316,7 @@ function frame(){
     const zt=split?(1.5-i)*3.4:0,zs=split?.25:1;L.g.scale.z+=(zs-L.g.scale.z)*k;const lift=(!split&&i<stage)?(1-L.op)*1.2:0;
     L.g.position.z+=(zt-L.g.position.z)*k;L.g.position.y+=((lift)-L.g.position.y)*k;
     L.g.visible=L.op>.02;
-    for(const m of L.meshes){m.material.opacity=L.op;m.visible=!m.userData.fill||L.op>.6;}
+    for(const m of L.meshes)m.material.opacity=L.op;
     L.g.renderOrder=10-i;
   });
   model.position.y=Math.sin(now/1400)*.04;                  /* thở nhẹ */
@@ -298,7 +329,8 @@ function frame(){
   renderer.render(scene,camera);
   /* chấm bám theo bộ phận */
   for(const o of dots){
-    const i=LAYERS.indexOf(o.L);v3.copy(p2w(o.p.x,o.p.y,HALF[i]+.02));o.L.g.localToWorld(v3);v3.project(camera);
+    const zz=o.L.hAt?o.L.hAt(o.p.x,o.p.y)+.09:(o.L.id==="noitang"?.16:.12);
+    v3.copy(p2w(o.p.x,o.p.y,zz));o.L.g.localToWorld(v3);v3.project(camera);
     const ok=v3.z<1&&o.L.op>.5;o.d.hidden=!ok;
     if(ok){o.d.style.left=((v3.x+1)/2*innerWidth)+"px";o.d.style.top=((1-v3.y)/2*innerHeight)+"px";}
   }
