@@ -11,7 +11,7 @@
 :root{
   color-scheme:dark;
   --bg:#0f1524; --bg2:#1b2540; --ink:#f7f1e6; --mute:#b9c0d4; --line:rgba(255,255,255,.14);
-  --c1:#ffb547; --c2:#4cc9f0; --c3:#5fd38d; --c4:#e23c4e; --c5:#ff4fa3; --c6:#ffcf4a;
+  --c1:#ffb547; --c2:#4cc9f0; --c3:#5fd38d; --c4:#e23c4e; --c5:#ff4fa3; --c6:#ffcf4a; --c7:#9b8cff; --c8:#7dd35b;
   --display:"Baloo 2","Be Vietnam Pro",system-ui,sans-serif;
   --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
@@ -37,6 +37,8 @@ h1 span{color:var(--c1)}
 .card.g3:hover{border-color:var(--c3)} .card.g3 .go{background:var(--c3)} .card.g3 h2{color:var(--c3)}
 .card.g4:hover{border-color:var(--c4)} .card.g4 .go{background:var(--c4);color:#fff} .card.g4 h2{color:var(--c4)}
 .card.g6:hover{border-color:var(--c6)} .card.g6 .go{background:var(--c6)} .card.g6 h2{color:var(--c6)}
+.card.g7:hover{border-color:var(--c7)} .card.g7 .go{background:var(--c7)} .card.g7 h2{color:var(--c7)}
+.card.g8:hover{border-color:var(--c8)} .card.g8 .go{background:var(--c8)} .card.g8 h2{color:var(--c8)}
 .card.g5:hover{border-color:var(--c5)} .card.g5 .go{background:var(--c5);color:#fff} .card.g5 h2{color:var(--c5)}
 .tag{display:inline-block;background:rgba(255,255,255,.1);border-radius:999px;padding:2px 12px;font-size:14px;color:var(--ink)}
 .tv{margin-top:30px;max-width:640px;background:rgba(15,21,36,.7);border:1px solid var(--line);border-radius:20px;padding:16px 20px;color:var(--mute);font-size:16px}
@@ -79,7 +81,7 @@ body.tay .card .go{align-self:center}
 body.tay .card{min-height:0;overflow:hidden}
 body.tay .time .bar{width:90px}
 @media (orientation:portrait){
-  body.tay .cards{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+  body.tay .cards{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}
   body.tay .card .tag,body.tay .card .go{display:none}
   body.tay .card h2{font-size:clamp(18px,5vw,26px);line-height:1.15}
   body.tay .tay-bar .tbtn{font-size:16px;min-height:46px;padding:6px 16px}
@@ -109,6 +111,20 @@ body.tay .time .bar{width:90px}
     <p>Bé đội mũ thám tử, cầm kính lúp, soi dấu vết, cúi, nhảy tìm hộp manh mối rồi giải toán bằng cả người để bắt thủ phạm. Toán lớp 1 đến lớp 5.</p>
     <span class="tag">Cả người · Học toán</span>
     <span class="go">Phá án ngay</span>
+  </a>
+  <a class="card g7" href="vu-tru.html">
+    <div class="ico">🪐</div>
+    <h2>Khám Phá Vũ Trụ</h2>
+    <p>Hệ Mặt Trời 3D đang quay thật. Chạm để bay tới từng hành tinh, cắt đôi xem bên trong Trái Đất và Mặt Trời, xem các tầng khí quyển, tìm Việt Nam trên quả địa cầu.</p>
+    <span class="tag">Chạm · Khoa học · Tiếng Anh</span>
+    <span class="go">Cất cánh</span>
+  </a>
+  <a class="card g8" href="giai-phau.html">
+    <div class="ico">🦖</div>
+    <h2>Giải Phẫu Khủng Long</h2>
+    <p>Bóc từng lớp khủng long bạo chúa: da, cơ, xương, nội tạng. Xoay nghiêng, tách lớp, chạm vào tim, phổi, dạ dày… để nghe tiếng Anh và giải thích. Có đố vui.</p>
+    <span class="tag">Chạm · Khoa học · Tiếng Anh</span>
+    <span class="go">Khám phá</span>
   </a>
   <a class="card g1" href="dan-tay.html">
     <div class="ico">🎵</div>

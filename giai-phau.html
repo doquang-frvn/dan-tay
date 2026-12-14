@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Giải Phẫu Khủng Long</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<style>
+:root{--ink:#f6f3e8;--mute:#c9c4b0;--panel:rgba(22,30,26,.88);--line:rgba(255,255,255,.18);--gold:#ffcf4a;--green:#2fd6a3;--display:"Baloo 2",system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#16201c;color:var(--ink);font-family:"Be Vietnam Pro",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:6px 14px;font-family:var(--display);font-weight:800;font-size:16px;backdrop-filter:blur(8px);white-space:nowrap}
+.btn.on,.btn[aria-pressed="true"]{background:var(--gold);color:#2a1800;border-color:transparent}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+#top{position:fixed;top:0;left:0;right:0;display:flex;gap:6px;padding:8px 10px;align-items:center;flex-wrap:wrap;z-index:5;pointer-events:none}
+#top>*{pointer-events:auto}
+#top h1{font-family:var(--display);font-weight:800;font-size:clamp(17px,2.4vw,26px);margin:0 6px 0 2px;color:var(--gold);text-shadow:0 2px 8px #000}
+#top .sp{flex:1}
+#stars{font-family:var(--display);font-weight:800;background:var(--panel);border-radius:999px;padding:6px 12px;color:var(--gold)}
+/* thanh bóc lớp */
+#layers{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));justify-content:center;z-index:5}
+.lay{flex:1;max-width:190px;display:flex;flex-direction:column;align-items:center;gap:0;background:var(--panel);border:2px solid var(--line);border-radius:18px;min-height:60px;padding:5px 6px;font-family:var(--display);font-weight:800;font-size:16px;line-height:1.1}
+.lay small{font-size:12.5px;color:#8fd3ff;font-weight:600}
+.lay.on{border-color:var(--gold);background:rgba(255,207,74,.22)}
+.lay i{font-style:normal;font-size:20px}
+/* chấm bộ phận */
+.dot{position:fixed;z-index:3;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:0;background:transparent;padding:0}
+.dot::before{content:"";position:absolute;inset:11px;border-radius:50%;background:#fff;border:4px solid var(--green);box-shadow:0 0 0 0 rgba(47,214,163,.7);animation:pu 1.6s infinite}
+.dot.on::before{background:var(--gold);border-color:#fff}
+.dot.done::before{border-color:var(--gold)}
+@keyframes pu{0%{box-shadow:0 0 0 0 rgba(47,214,163,.7)}100%{box-shadow:0 0 0 16px rgba(47,214,163,0)}}
+#card{position:fixed;z-index:6;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;
+  right:10px;top:64px;width:min(340px,40vw);max-height:calc(100vh - 150px);overflow:auto;touch-action:pan-y}
+#card img{height:120px;width:auto;max-width:100%;object-fit:contain;align-self:center;filter:drop-shadow(0 6px 12px rgba(0,0,0,.5))}
+#card h2{font-family:var(--display);font-weight:800;font-size:27px;margin:0;line-height:1.05;color:var(--gold)}
+#card .en{font-family:var(--display);font-weight:800;font-size:22px;color:#8fd3ff;background:rgba(143,211,255,.14);border:0;border-radius:14px;min-height:46px;padding:4px 14px;align-self:flex-start}
+#card p{margin:0;font-size:15.5px;line-height:1.45}
+#card .fun{background:rgba(255,207,74,.14);border-radius:12px;padding:8px 10px;font-size:14.5px}
+#x{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);font-size:18px}
+#quiz{position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:6;background:#fff8e6;color:#2a1800;border-radius:20px;padding:10px 18px;text-align:center;font-family:var(--display);font-weight:800;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:94vw}
+#quiz b{display:block;font-size:30px;color:#c2410c;line-height:1.1}
+#quiz span{font-size:15px}
+#quiz button{margin-left:8px;border:0;background:#ffe2a8;border-radius:12px;min-height:40px;min-width:40px;font-size:18px}
+#hint{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:4;background:rgba(10,16,14,.82);border-radius:999px;padding:6px 16px;font-weight:700;font-size:14px;max-width:94vw;text-align:center;pointer-events:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#16201c;z-index:20;font-family:var(--display);font-size:26px;color:var(--gold)}
+@media (max-width:700px),(orientation:portrait){
+  #card{left:8px;right:8px;top:auto;bottom:84px;width:auto;max-height:40vh}
+  #card img{height:84px}
+  #top .btn{min-height:40px;padding:4px 11px;font-size:14.5px}
+  .lay{font-size:14px;min-height:56px}.lay small{font-size:11px}
+  #hint{bottom:auto;top:104px;font-size:13px;width:max-content}
+  #quiz{top:100px}
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="load">🦖 Đang gọi khủng long…</div>
+<div id="top">
+  <a class="btn" href="./" aria-label="Về sân chơi">⌂</a>
+  <h1>🦖 Giải Phẫu Khủng Long</h1>
+  <span class="sp"></span>
+  <span id="stars">⭐ 0</span>
+  <button class="btn" id="b-split">🧩 Tách lớp</button>
+  <button class="btn" id="b-quiz">🎯 Đố vui</button>
+  <button class="btn" id="b-voice">🔊</button>
+</div>
+<div id="quiz" hidden></div>
+<div id="hint">👆 Kéo để xoay nghiêng · chạm vào chấm tròn để tìm hiểu · bấm các lớp bên dưới để bóc</div>
+<div id="card" hidden></div>
+<div id="dots"></div>
+<div id="layers"></div>
+
+<script src="nhac.js"></script>
+<script src="giong.js?v=3"></script>
+<script src="gioihan.js"></script>
+<script type="module">
+import * as THREE from "three";
+import {OrbitControls} from "./OrbitControls.js";
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ================= DỮ LIỆU =================
+   x,y = vị trí trên ảnh gốc 1536×1024. img = ảnh phóng to của bộ phận (nếu có). */
+const LAYERS=[
+ {id:"da",vi:"Da",en:"skin",ic:"🦖",say:"Đây là khủng long bạo chúa Ti-rếch, kẻ săn mồi lớn nhất. Da của nó có vảy sần sùi như da cá sấu.",parts:[
+  {x:1344,y:200,vi:"Mắt",en:"eye",t:"Mắt Ti-rếch to bằng quả cam và hướng về phía trước, nên nó nhìn xa và ước lượng khoảng cách rất giỏi.",f:"Mắt nó tinh hơn mắt đại bàng!"},
+  {x:1425,y:300,vi:"Miệng",en:"mouth",t:"Cái miệng khổng lồ há rộng hơn một mét, đủ nuốt gọn một bạn nhỏ.",f:"Cú cắn của Ti-rếch mạnh nhất trong các loài sống trên cạn."},
+  {x:1100,y:470,vi:"Tay",en:"arm",t:"Hai tay bé xíu, chỉ có hai ngón. Ngắn đến mức không đưa được lên miệng!",f:"Tay ngắn nhưng khỏe, nâng được 180 ki-lô-gam."},
+  {x:820,y:270,vi:"Da",en:"skin",t:"Da dày, có vảy sần sùi giúp bảo vệ cơ thể. Các vằn màu giúp nó ẩn mình trong rừng.",f:"Có thể Ti-rếch con còn có lông tơ như gà con."},
+  {x:700,y:590,vi:"Chân",en:"leg",t:"Hai chân sau to khỏe đỡ cả thân hình nặng 8 tấn, bằng hai con voi.",f:"Mỗi bước chân dài gần 4 mét."},
+  {x:760,y:810,vi:"Móng vuốt",en:"claw",t:"Bàn chân có ba ngón to với móng sắc, bám đất thật chắc khi chạy.",f:"Dấu chân Ti-rếch giống dấu chân chim khổng lồ.",img:"mongchan"},
+  {x:300,y:365,vi:"Đuôi",en:"tail",t:"Cái đuôi dài và nặng giúp giữ thăng bằng, như cây sào của người đi trên dây.",f:"Không có đuôi, Ti-rếch sẽ ngã chúi về phía trước."}]},
+ {id:"co",vi:"Cơ",en:"muscles",ic:"💪",say:"Bóc lớp da ra, ta thấy cơ. Cơ màu đỏ, co lại và duỗi ra để kéo xương chuyển động.",parts:[
+  {x:1330,y:250,vi:"Cơ hàm",en:"jaw muscle",t:"Cơ hàm cực khỏe kéo hai hàm răng sập lại, nghiền nát cả xương.",f:"Lực cắn nặng bằng ba chiếc ô tô đè lên!"},
+  {x:1150,y:270,vi:"Cơ cổ",en:"neck muscle",t:"Cơ cổ to giúp giữ cái đầu nặng và giật mạnh để xé thịt.",f:"Cái đầu Ti-rếch dài bằng một bạn học sinh lớp 5."},
+  {x:985,y:390,vi:"Cơ ngực",en:"chest muscle",t:"Cơ ngực nối với hai tay nhỏ và che chở tim, phổi bên trong.",f:"Cơ làm việc được là nhờ máu mang ô-xi tới."},
+  {x:730,y:460,vi:"Cơ đùi",en:"thigh muscle",t:"Cơ đùi là cơ to nhất, đẩy cả thân mình nặng nề tiến về phía trước.",f:"Ti-rếch chạy nhanh cỡ một người đạp xe."},
+  {x:640,y:700,vi:"Gân",en:"tendon",t:"Gân là sợi dây trắng, dai, nối cơ với xương. Cơ kéo gân, gân kéo xương.",f:"Con sờ phía sau gót chân mình sẽ thấy một sợi gân đấy!"},
+  {x:370,y:355,vi:"Cơ đuôi",en:"tail muscle",t:"Cơ đuôi rất to, nối với chân sau, giúp chân đạp mạnh hơn khi chạy.",f:"Đuôi quất ngang cũng là một vũ khí."}]},
+ {id:"xuong",vi:"Xương",en:"skeleton",ic:"🦴",say:"Đây là bộ xương. Xương cứng, làm khung đỡ cho cả cơ thể, giống như cột nhà.",parts:[
+  {x:1390,y:260,vi:"Hộp sọ",en:"skull",t:"Hộp sọ dài một mét rưỡi, có nhiều lỗ hổng cho nhẹ bớt. Nó che chở bộ não.",f:"Hộp sọ này to bằng cái bồn tắm.",img:"soxuong"},
+  {x:1440,y:330,vi:"Răng",en:"teeth",t:"Khoảng 60 chiếc răng, mỗi chiếc to như quả chuối, có răng cưa để xé thịt.",f:"Răng gãy sẽ mọc lại răng mới!",img:"rang"},
+  {x:1205,y:205,vi:"Xương cổ",en:"neck bones",t:"Các đốt xương cổ cong hình chữ S để đỡ cái đầu nặng.",f:"Con cũng có 7 đốt xương cổ."},
+  {x:930,y:262,vi:"Xương sống",en:"spine",t:"Xương sống gồm nhiều đốt nối nhau từ đầu tới đuôi, giữ cho thân mình thẳng.",f:"Ti-rếch có khoảng 200 chiếc xương."},
+  {x:970,y:360,vi:"Xương sườn",en:"ribs",t:"Xương sườn cong như cái lồng, bảo vệ tim và phổi ở bên trong.",f:"Con sờ ngực mình sẽ thấy xương sườn."},
+  {x:1125,y:488,vi:"Xương tay",en:"arm bones",t:"Xương tay ngắn tũn với hai ngón có vuốt.",f:"Chưa ai biết chắc đôi tay này dùng để làm gì."},
+  {x:735,y:320,vi:"Xương hông",en:"hip bone",t:"Xương hông to bản nối hai chân sau với xương sống, chịu toàn bộ sức nặng.",f:"Xương hông của khủng long giống của loài chim."},
+  {x:700,y:600,vi:"Xương chân",en:"leg bones",t:"Xương chân to và chắc như cột nhà để đỡ 8 tấn cơ thể.",f:"Xương đùi Ti-rếch dài hơn một mét."},
+  {x:320,y:372,vi:"Xương đuôi",en:"tail bones",t:"Đuôi có khoảng 40 đốt xương nhỏ dần về phía chóp.",f:"Đuôi dài gần bằng nửa cơ thể."}]},
+ {id:"noitang",vi:"Nội tạng",en:"organs",ic:"🫀",say:"Bên trong cùng là nội tạng. Mỗi bộ phận có một nhiệm vụ riêng để giữ cho cơ thể sống.",parts:[
+  {x:1385,y:215,vi:"Não",en:"brain",t:"Não điều khiển cả cơ thể: nhìn, ngửi, đi lại. Não Ti-rếch nhỏ nhưng phần ngửi mùi rất to.",f:"Nó ngửi thấy con mồi từ cách xa hàng ki-lô-mét.",img:"nao"},
+  {x:1190,y:298,vi:"Khí quản",en:"windpipe",t:"Khí quản là ống dẫn không khí từ mũi xuống phổi. Bên cạnh là thực quản dẫn thức ăn xuống dạ dày.",f:"Con cũng có hai ống này trong cổ."},
+  {x:1025,y:385,vi:"Phổi",en:"lungs",t:"Hai lá phổi hít không khí vào, lấy ô-xi đưa vào máu và thở khí bẩn ra.",f:"Phổi khủng long giống phổi chim, thở rất khỏe.",img:"phoi"},
+  {x:1097,y:400,vi:"Tim",en:"heart",t:"Tim là cái bơm, đập thình thịch để đẩy máu đi nuôi khắp cơ thể.",f:"Tim Ti-rếch to bằng cả cái tủ lạnh nhỏ!",img:"tim"},
+  {x:880,y:430,vi:"Gan",en:"liver",t:"Gan là nhà máy lọc, làm sạch máu và cất giữ năng lượng.",f:"Gan là bộ phận nặng nhất trong bụng.",img:"gan"},
+  {x:955,y:490,vi:"Dạ dày",en:"stomach",t:"Dạ dày là cái túi chứa thức ăn, tiết ra nước chua để làm thịt mềm nhũn.",f:"Một bữa Ti-rếch ăn được 200 ki-lô-gam thịt.",img:"daday"},
+  {x:885,y:555,vi:"Ruột",en:"intestines",t:"Ruột là ống dài cuộn tròn, hút chất bổ từ thức ăn đưa vào máu.",f:"Loài ăn thịt có ruột ngắn hơn loài ăn cỏ.",img:"ruot"},
+  {x:762,y:468,vi:"Thận",en:"kidneys",t:"Hai quả thận lọc chất bẩn trong máu và thải ra ngoài.",f:"Con cũng có hai quả thận hình hạt đậu."}]}
+];
+const IW=1536,IH=1024,PW=12,PH=8;      /* cỡ tấm ảnh trong không gian 3D */
+
+/* ================= ÂM THANH ================= */
+let voice=true,actx=null;try{voice=localStorage.getItem("gp_voice")!=="0";}catch(e){}
+function audio(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(actx&&actx.state==="suspended")actx.resume();if(window.GIONG&&GIONG.unlock)GIONG.unlock();}
+function say(t){if(voice&&window.GIONG)GIONG.vi(t,{rate:.95,pitch:1.05});}
+function sayEn(t){if(window.GIONG)GIONG.en(t,{rate:.75});}
+function sayBoth(en,vi){sayEn(en);if(voice)GIONG.vi(vi,{rate:.95,pitch:1.05,cancel:false});}
+function beep(f,d){if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.type="triangle";g.gain.setValueAtTime(.18,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+d);}
+$("b-voice").textContent=voice?"🔊":"🔇";
+$("b-voice").onclick=()=>{voice=!voice;try{localStorage.setItem("gp_voice",voice?"1":"0");}catch(e){}$("b-voice").textContent=voice?"🔊":"🔇";if(!voice&&window.GIONG)GIONG.stop();};
+
+/* ================= 3D ================= */
+const canvas=$("gl");let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});}catch(e){$("load").textContent="Máy này chưa bật đồ họa 3D. Hãy mở bằng Chrome hoặc Safari bản mới.";throw e;}
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x16201c);
+const camera=new THREE.PerspectiveCamera(40,1,.1,200);camera.position.set(0,.6,17);
+const ctl=new OrbitControls(camera,canvas);ctl.enableDamping=true;ctl.enablePan=false;ctl.rotateSpeed=.6;
+ctl.minAzimuthAngle=-1.05;ctl.maxAzimuthAngle=1.05;ctl.minPolarAngle=1.05;ctl.maxPolarAngle=1.85;ctl.minDistance=5;ctl.maxDistance=26;ctl.target.set(0,-.2,0);
+/* sàn + bóng đổ cho có không gian */
+{const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d"),g=x.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,"rgba(120,170,140,.55)");g.addColorStop(1,"rgba(120,170,140,0)");x.fillStyle=g;x.fillRect(0,0,256,256);
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(26,14),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));fl.rotation.x=-Math.PI/2;fl.position.y=-2.45;scene.add(fl);
+ const c2=document.createElement("canvas");c2.width=c2.height=128;const x2=c2.getContext("2d"),g2=x2.createRadialGradient(64,64,4,64,64,64);g2.addColorStop(0,"rgba(0,0,0,.6)");g2.addColorStop(1,"rgba(0,0,0,0)");x2.fillStyle=g2;x2.fillRect(0,0,128,128);
+ const sh=new THREE.Mesh(new THREE.PlaneGeometry(11,2.6),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c2),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.set(-.3,-2.42,0);scene.add(sh);}
+const TL=new THREE.TextureLoader(),model=new THREE.Group();scene.add(model);
+const geo=new THREE.PlaneGeometry(PW,PH);
+/* mỗi lớp: mặt trước + mặt sau (lật ngược) cách nhau một khoảng → xoay nghiêng thấy có bề dày */
+const HALF=[.62,.46,.3,.0];           /* nửa bề dày của từng lớp: da ngoài cùng, nội tạng ở giữa */
+LAYERS.forEach((L,i)=>{
+  const t=TL.load("gp_trex_"+L.id+".webp");t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+  L.g=new THREE.Group();model.add(L.g);L.op=1;L.meshes=[];
+  const mk=(z,dark)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.03,side:THREE.DoubleSide,color:dark?0x9a9a9a:0xffffff}));m.position.z=z;L.g.add(m);L.meshes.push(m);return m;};
+  L.front=mk(HALF[i],false);
+  if(HALF[i]>0){mk(-HALF[i],true);
+    /* vài lát mỏng ở giữa để nhìn nghiêng không bị rỗng */
+    for(const k of [.75,.5,.25,0,-.25,-.5,-.75]){const m=mk(HALF[i]*k,true);m.userData.fill=true;}}
+});
+const p2w=(x,y,z)=>new THREE.Vector3((x/IW-.5)*PW,(.5-y/IH)*PH,z);
+
+/* ================= TRẠNG THÁI ================= */
+let camGoal=null;let stage=0,split=false,cur=null,lastAct=performance.now(),stars=0;
+const seen=new Set();try{stars=+localStorage.getItem("gp_stars")||0;}catch(e){}
+const touch=()=>{lastAct=performance.now();};
+function setStars(n){stars=n;$("stars").textContent="⭐ "+stars;try{localStorage.setItem("gp_stars",stars);}catch(e){}}
+setStars(stars);
+/* thanh lớp */
+LAYERS.forEach((L,i)=>{const b=document.createElement("button");b.className="lay";b.innerHTML=`<i>${L.ic}</i>${L.vi}<small>${L.en}</small>`;b.onclick=()=>{audio();touch();setStage(i,true);};$("layers").appendChild(b);L.btn=b;});
+function setStage(i,talk){
+  stage=i;closeCard();
+  LAYERS.forEach((L,k)=>L.btn.classList.toggle("on",k===i));
+  buildDots();
+  if(talk){const L=LAYERS[i];sayBoth(L.en,L.vi+". "+L.say);beep(520+i*90,.15);}
+}
+$("b-split").onclick=()=>{audio();touch();split=!split;$("b-split").classList.toggle("on",split);closeCard();
+  ctl.minAzimuthAngle=split?-1.25:-1.05;ctl.maxAzimuthAngle=split?1.25:1.05;
+  /* tự xoay nghiêng để thấy cả 4 lớp xếp hàng; gộp lại thì quay về nhìn ngang */
+  ctl.maxDistance=base*(split?2.2:1.3);const sm=innerWidth<innerHeight?.95:1.75;camGoal=split?new THREE.Vector3(Math.sin(1.0)*base*sm,base*sm*.17,Math.cos(1.0)*base*sm):new THREE.Vector3(0,.6,base);
+  if(split)say("Tách bốn lớp ra: da, cơ, xương, rồi tới nội tạng. Con kéo để xoay nghiêng xem nhé!");buildDots();};
+
+/* ================= CHẤM BỘ PHẬN + THẺ ================= */
+let dots=[];
+function buildDots(){
+  $("dots").textContent="";dots=[];
+  const L=LAYERS[stage];
+  L.parts.forEach(p=>{const d=document.createElement("button");d.className="dot";d.setAttribute("aria-label",p.vi);if(seen.has(p.en))d.classList.add("done");
+    d.onclick=()=>{audio();touch();pick(p);};$("dots").appendChild(d);dots.push({d,p,L});});
+}
+const card=$("card");
+function closeCard(){card.hidden=true;cur=null;dots.forEach(o=>o.d.classList.remove("on"));}
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;}
+function showCard(p){
+  cur=p;card.textContent="";
+  const x=el("button",null,"✕");x.id="x";x.onclick=closeCard;card.appendChild(x);
+  if(p.img){const im=el("img");im.src="gp_"+p.img+".webp";im.alt=p.vi;im.onerror=()=>im.remove();card.appendChild(im);}
+  card.appendChild(el("h2",null,p.vi));
+  const en=el("button","en","🔊 "+p.en);en.onclick=()=>sayEn(p.en);card.appendChild(en);
+  card.append(el("p",null,p.t),el("p","fun","💡 "+p.f));
+  card.hidden=false;dots.forEach(o=>o.d.classList.toggle("on",o.p===p));
+}
+function pick(p){
+  if(quiz){answer(p);return;}
+  showCard(p);$("hint").hidden=true;
+  if(!seen.has(p.en)){seen.add(p.en);dots.forEach(o=>{if(o.p===p)o.d.classList.add("done");});}
+  sayBoth(p.en,p.vi+". "+p.t+" "+p.f);
+}
+
+/* ================= ĐỐ VUI: nghe tiếng Anh, tìm bộ phận ================= */
+let quiz=null;
+$("b-quiz").onclick=()=>{audio();touch();if(quiz){endQuiz();return;}startQuiz();};
+function startQuiz(){closeCard();quiz={n:0,ok:0,miss:0,used:new Set()};$("b-quiz").classList.add("on");$("hint").hidden=true;say("Đố vui! Nghe từ tiếng Anh rồi chạm vào đúng bộ phận nhé.");setTimeout(nextQ,2200);}
+function nextQ(){
+  if(!quiz)return;
+  if(quiz.n>=6){const s=quiz.ok;$("quiz").innerHTML=`<span>Xong rồi!</span><b>${"⭐".repeat(s)||"💪"}</b><span>Đúng ${s}/6 câu</span>`;setStars(stars+s);
+    if(actx&&s>=4)Nhac.fanfare(actx);say(s>=5?"Tuyệt vời! Con là nhà khủng long học nhí!":s>=3?"Giỏi lắm! Chơi lại để được nhiều sao hơn nhé.":"Cố lên! Con xem lại các bộ phận rồi thử lại nhé.");
+    setTimeout(endQuiz,4500);return;}
+  /* đổi lớp ngẫu nhiên để hỏi đủ mọi phần */
+  let L,p,guard=0;do{L=LAYERS[Math.floor(Math.random()*LAYERS.length)];p=L.parts[Math.floor(Math.random()*L.parts.length)];}while(quiz.used.has(p.en)&&guard++<40);
+  quiz.used.add(p.en);quiz.p=p;quiz.n++;quiz.tries=0;
+  if(LAYERS.indexOf(L)!==stage)setStage(LAYERS.indexOf(L),false);
+  const q=$("quiz");q.textContent="";q.append(el("span",null,"Câu "+quiz.n+"/6 · Tìm:"),el("b",null,p.en));
+  const r=el("button",null,"🔊");r.onclick=()=>sayEn(p.en);q.lastChild.appendChild(r);q.hidden=false;
+  sayEn(p.en);
+}
+function answer(p){
+  if(!quiz||!quiz.p)return;
+  if(p===quiz.p){if(quiz.tries===0)quiz.ok++;beep(880,.12);setTimeout(()=>beep(1175,.2),110);if(actx)Nhac.cheer(actx,1);
+    const q=quiz.p;quiz.p=null;showCard(q);sayBoth(q.en,"Đúng rồi! "+q.vi+".");setTimeout(()=>{closeCard();nextQ();},2600);}
+  else{quiz.tries++;beep(200,.25);
+    if(quiz.tries>=2){dots.forEach(o=>o.d.classList.toggle("on",o.p===quiz.p));say("Gợi ý: chấm màu vàng đó!");}
+    else sayBoth(p.en,"Đây là "+p.vi+". Thử lại nhé!");}
+}
+function endQuiz(){quiz=null;$("quiz").hidden=true;$("b-quiz").classList.remove("on");dots.forEach(o=>o.d.classList.remove("on"));}
+
+/* ================= VÒNG LẶP ================= */
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?40:38;camera.updateProjectionMatrix();
+  /* màn dọc: lùi xa cho vừa cả con */
+  const need=w<h?(PW*.56)/Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/camera.aspect:17;base=clamp(need,14,40);ctl.maxDistance=base*1.3;}
+let base=17;addEventListener("resize",resize);resize();camera.position.set(0,.6,base);
+canvas.addEventListener("pointerdown",()=>{audio();touch();camGoal=null;});
+const v3=new THREE.Vector3(),clock=new THREE.Clock(),off={y:0};
+function frame(){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,clock.getDelta()),now=performance.now(),k=1-Math.pow(.002,dt);
+  /* độ rõ + vị trí từng lớp */
+  LAYERS.forEach((L,i)=>{
+    let want;
+    if(split)want=1;
+    else want=i<stage?0:1;
+    if(!split&&stage===2&&i===3)want=.9;                    /* xem xương: nội tạng hiện mờ phía sau */
+    if(!split&&stage===3&&i===2)want=.22;                   /* xem nội tạng: xương mờ đi */
+    L.op+=(want-L.op)*k;
+    const zt=split?(1.5-i)*3.4:0,zs=split?.25:1;L.g.scale.z+=(zs-L.g.scale.z)*k;const lift=(!split&&i<stage)?(1-L.op)*1.2:0;
+    L.g.position.z+=(zt-L.g.position.z)*k;L.g.position.y+=((lift)-L.g.position.y)*k;
+    L.g.visible=L.op>.02;
+    for(const m of L.meshes){m.material.opacity=L.op;m.visible=!m.userData.fill||L.op>.6;}
+    L.g.renderOrder=10-i;
+  });
+  model.position.y=Math.sin(now/1400)*.04;                  /* thở nhẹ */
+  if(camGoal){camera.position.lerp(camGoal,.07);if(camera.position.distanceTo(camGoal)<.05)camGoal=null;}
+  ctl.update();
+  { /* thẻ đang mở trên màn dọc: đẩy khủng long lên phần trống phía trên */
+    const w=innerWidth,h=innerHeight,pt=w<h||w<=700,ty=!card.hidden&&pt?.17:0,tx=!card.hidden&&!pt?.13:0;
+    off.y+=(ty-off.y)*.1;off.x=(off.x||0)+((tx)-(off.x||0))*.1;
+    if(Math.abs(off.y)>.002||Math.abs(off.x)>.002)camera.setViewOffset(w,h,off.x*w,off.y*h,w,h);else if(camera.view)camera.clearViewOffset();}
+  renderer.render(scene,camera);
+  /* chấm bám theo bộ phận */
+  for(const o of dots){
+    const i=LAYERS.indexOf(o.L);v3.copy(p2w(o.p.x,o.p.y,HALF[i]+.02));o.L.g.localToWorld(v3);v3.project(camera);
+    const ok=v3.z<1&&o.L.op>.5;o.d.hidden=!ok;
+    if(ok){o.d.style.left=((v3.x+1)/2*innerWidth)+"px";o.d.style.top=((1-v3.y)/2*innerHeight)+"px";}
+  }
+}
+THREE.DefaultLoadingManager.onLoad=()=>{$("load").hidden=true;};
+setTimeout(()=>{$("load").hidden=true;},4000);
+GioiHan.init({isPlaying:()=>performance.now()-lastAct<30000});
+setStage(0,false);frame();
+setTimeout(()=>say("Chào nhà khoa học nhí! Đây là khủng long bạo chúa. Chạm vào chấm tròn để tìm hiểu, hoặc bấm các lớp bên dưới để bóc da, xem cơ, xương và nội tạng."),1000);
+window.GP={setStage,pick,LAYERS,camera,ctl,get state(){return {stage,split,cur:cur&&cur.en,quiz:quiz&&{n:quiz.n,ok:quiz.ok,p:quiz.p&&quiz.p.en},stars};},startQuiz,answer};
+</script>
+</body>
+</html>

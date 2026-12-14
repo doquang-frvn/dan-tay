@@ -41,6 +41,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 #hud>*{pointer-events:auto}
 .pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-family:var(--display);font-weight:800;font-size:21px;backdrop-filter:blur(8px)}
 #hearts{color:#ff6b6b;letter-spacing:3px}
+#combo{color:#ffd166;transition:transform .15s}
+#combo.pop{transform:scale(1.25)}
+#combo.gold{background:linear-gradient(90deg,#ff9f43,#ffd166);color:#3a1d00;border-color:transparent}
 
 #banner{position:fixed;left:50%;top:18%;transform:translateX(-50%);text-align:center;cursor:pointer;
   background:var(--panel);border:2px solid var(--accent);border-radius:22px;padding:12px 28px;backdrop-filter:blur(8px)}
@@ -69,7 +72,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
 <div id="hud" hidden>
   <span style="display:flex;gap:8px"><a class="btn small" href="./">⌂</a><button class="btn small" id="b-sword" hidden>⚔️ Kiếm: Bật</button><button class="btn small" id="b-music">🎵 Nhạc</button></span>
-  <span class="pill" id="hearts">♥♥♥</span>
+  <span style="display:flex;gap:8px;align-items:center"><span class="pill" id="hearts">♥♥♥</span><span class="pill" id="combo" hidden>🔥 x0</span></span>
   <span class="pill" id="score">0</span>
 </div>
 
@@ -85,6 +88,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       <li><span class="n">⚔️</span><span>Vung tay — kiếm chém theo. Chạm quái là quái nổ, máy đọc to từ tiếng Anh.</span></li>
       <li><span class="n">🤟</span><span><b>Ký hiệu Người Nhện</b> (gập ngón giữa + ngón đeo nhẫn) để bắn tơ dính quái ở xa.</span></li>
       <li><span class="n">🛡️</span><span>Quái bay từ xa lại gần, to dần lên — đừng để nó bay tới sát con nhé! Có 3 tim.</span></li>
+      <li><span class="n">🔥</span><span><b>Chém liên tục</b> để lên combo — kiếm càng dài, càng to, combo cao thì kiếm hóa vàng.</span></li>
+      <li><span class="n">👹</span><span>Thỉnh thoảng có <b>Boss</b>: vung kiếm chém thật mạnh, đẩy lùi khi nó lao tới, chém vỡ cầu lửa. Hạ boss được thêm tim!</span></li>
     </ul>
     <button class="btn main" id="b-cam">Bật camera và chơi</button>
     <button class="btn" id="b-touch">Chơi bằng chuột hoặc chạm màn hình</button>
@@ -163,6 +168,10 @@ const cv=$("stage"),ctx=cv.getContext("2d"),video=$("cam");
 if(!ctx.roundRect)ctx.roundRect=function(x,y,w,h,r){this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();};
 let W=0,H=0,dpr=1;
 let mode=null,playing=false,score=0,hearts=3,level=0;
+/* combo + kiếm lớn dần + boss (tính theo thời gian CHƠI thật, tạm dừng thì không tính) */
+const MAXH=5;
+let combo=0,bestCombo=0,lastHitT=-1e9,playT=0,lastFrameT=0,swordMult=1,shake=0;
+let boss=null,bossN=0,bossKills=0,nextBossT=40000,fballs=[],floats=[];
 let monsters=[],webs=[],particles=[],bolts=[],lastSpawn=0,bannerT=0;
 let landmarker=null,mirror=true,lastVideoTime=-1;
 const hands={};
@@ -216,6 +225,7 @@ function zap(x,y){
 function killMonster(m,how){
   if(how==="web"){m.wrapped=true;m.wt=34;score+=15;}
   else{m.dead=true;score+=10;}
+  addCombo(m.x,m.y);if(combo>=3)score+=Math.min(combo,15);
   level=Math.floor(score/50);
   {const k=Math.floor(level/2)%4;if(KIEM_SC[k]!==Canh.cur("kiem")){Canh.use("kiem",KIEM_SC[k]);toast("✨ Thế giới mới: "+KIEM_TEN[k]+"!");if(actx)Nhac.cheer(actx,2);}}
   $("score").textContent=score;
@@ -232,16 +242,33 @@ function showWord(w){
 /* chạm vào chữ: đọc lại từ (và giữ chữ hiện thêm chút nữa) */
 $("banner").addEventListener("pointerdown",e=>{e.stopPropagation();if(lastWord){GIONG.unlock();say(lastWord[0],lastWord[1]);bannerT=performance.now();}});
 let flash=0;
-function hurt(m){
-  m.dead=true;burst(m.x,m.y,"#ff6b6b",16);sndHurt();flash=1;
-  hearts--;$("hearts").textContent="♥".repeat(hearts)+"♡".repeat(3-hearts);
+function setHearts(){$("hearts").textContent="♥".repeat(Math.max(0,hearts))+"♡".repeat(Math.max(0,3-hearts));}
+function setCombo(pop){
+  const c=$("combo");c.hidden=combo<2;c.textContent="🔥 x"+combo;c.classList.toggle("gold",swordMult>1.55);
+  if(pop){c.classList.remove("pop");void c.offsetWidth;c.classList.add("pop");setTimeout(()=>c.classList.remove("pop"),160);}
+}
+/* độ to của kiếm: chơi càng lâu (tối đa +50% sau 3 phút) và combo càng cao (tối đa +80%) */
+function swordPower(){return 1+Math.min(.5,playT/180000*.5)+Math.min(.8,combo*.065);}
+function addCombo(x,y){
+  combo=playT-lastHitT<2500?combo+1:1;lastHitT=playT;bestCombo=Math.max(bestCombo,combo);
+  if(combo>=3)floats.push({x,y,t:"🔥 x"+combo,life:1,c:combo>=8?"#ffd166":"#fff"});
+  if(combo===5||combo===10||combo===15){toast("⚔️ Combo "+combo+"! Kiếm to ra!");sndSword();if(actx)Nhac.cheer(actx,combo>=10?3:2);}
+  setCombo(true);
+}
+function hurt(m,dmg){
+  if(m)m.dead=true;
+  if(m)burst(m.x,m.y,"#ff6b6b",16);sndHurt();flash=1;shake=Math.max(shake,8+(dmg||1)*5);
+  hearts-=dmg||1;setHearts();
+  if(combo>=3)toast("💥 Mất combo — kiếm co lại!");
+  combo=0;setCombo(false);
   if(hearts<=0)gameOver();
 }
 function gameOver(){
   playing=false;$("over").hidden=false;
   $("final").textContent=score+" điểm";
+  $("final").title="";$("best").dataset.x="🔥 Combo cao nhất x"+bestCombo+(bossKills?" · 👹 Hạ "+bossKills+" boss":"");
   let best=0;try{best=+localStorage.getItem("kiem_best")||0;if(score>best){best=score;localStorage.setItem("kiem_best",best);}}catch(e){}
-  $("best").textContent=best?("Kỷ lục trên máy này: "+best+" điểm"):"";
+  $("best").textContent=$("best").dataset.x+(best?" · Kỷ lục trên máy này: "+best+" điểm":"");
   Nhac.stop();Nhac.jingle();
 }
 /* cứ 2 cấp (100 điểm) đổi một thế giới: lâu đài → núi lửa → hang băng → vũ trụ */
@@ -250,9 +277,122 @@ Canh.use("kiem","kiem");
 function resetGame(){
   Canh.use("kiem","kiem");
   monsters=[];webs=[];particles=[];bolts=[];score=0;hearts=3;level=0;lastSpawn=0;
-  $("score").textContent="0";$("hearts").textContent="♥♥♥";
+  combo=0;bestCombo=0;lastHitT=-1e9;playT=0;swordMult=1;shake=0;boss=null;bossN=0;bossKills=0;nextBossT=40000;fballs=[];floats=[];
+  $("score").textContent="0";setHearts();setCombo(false);
   $("over").hidden=true;playing=true;
   if(actx)Nhac.play(actx,"kiem");
+}
+
+/* ============ BOSS ============
+   Cứ khoảng 45 giây chơi lại có 1 boss. Boss sau to hơn, nhiều máu hơn, bay nhanh hơn,
+   ném nhiều cầu lửa hơn và lao vào đánh đau hơn (mất 1 → 2 → 3 tim).
+   Chém trúng lúc boss đang lao tới sẽ đẩy nó bật lùi. Hạ boss: +1 tim (tối đa 5). */
+const BOSS_NAMES=["Quái Vương Nhí","Đại Quái Sấm Sét","Quái Vương Băng Giá","Vua Bóng Tối","Siêu Quái Vũ Trụ"];
+function bossDmg(n){return Math.min(3,1+Math.floor(n/2));}
+function spawnBoss(){
+  bossN++;const n=bossN,R=Math.min(W,H)*(.15+Math.min(.1,n*.022));
+  let w;do{w=VOCAB[Math.floor(Math.random()*VOCAB.length)];}while(w[0].length>9);
+  boss={n,x:W/2,y:H*.36,z:1,rBase:R,r:R*.4,hp:6+n*4,hpMax:6+n*4,phase:"in",vx:(1+n*.35)*(Math.random()<.5?-1:1),
+    nextAtk:playT+5000-Math.min(2200,n*350),cd:{},flashT:0,word:w,name:BOSS_NAMES[(n-1)%BOSS_NAMES.length]+(n>BOSS_NAMES.length?" "+n:""),
+    img:MIMG.length?MIMG[Math.floor(Math.random()*MIMG.length)]:null,wob:Math.random()*7};
+  monsters.forEach(m=>{if(!m.dead){m.dead=true;burst(m.x,m.y,"#fff",8);}});   /* dọn sân cho boss */
+  toast("👹 BOSS "+boss.name+" xuất hiện! Mất "+bossDmg(n)+" ♥ nếu bị nó đánh trúng!");
+  if(actx)Nhac.cheer(actx,1);sndHurt();shake=12;
+}
+function hitBoss(dmg,x,y){
+  const b=boss;b.hp-=dmg;b.flashT=performance.now();shake=Math.max(shake,6+dmg*3);
+  burst(x,y,"#ffd166",14);zap(x,y);sndKill();score+=3*dmg;$("score").textContent=score;
+  floats.push({x,y:y-20,t:"-"+dmg,life:1,c:dmg>1?"#ffd166":"#fff",big:true});
+  addCombo(x,y);
+  if(b.phase==="charge"){b.z=Math.min(.62,b.z+.13);if(b.z>=.6){b.phase="fight";toast("💪 Đẩy lùi được boss!");}}
+  if(b.hp<=0)defeatBoss();
+}
+function defeatBoss(){
+  const b=boss;boss=null;bossKills++;
+  for(let i=0;i<5;i++)setTimeout(()=>{burst(b.x+(Math.random()-.5)*b.r*1.5,b.y+(Math.random()-.5)*b.r*1.5,COLORS[i%COLORS.length],26);zap(b.x,b.y);},i*120);
+  fballs.forEach(f=>f.dead=true);
+  score+=50+b.n*25;$("score").textContent=score;
+  const gain=hearts<MAXH?1:0;hearts=Math.min(MAXH,hearts+1);setHearts();
+  toast("🏆 Hạ gục "+b.name+"! +"+(50+b.n*25)+" điểm"+(gain?" · +1 ♥":""));
+  if(actx){Nhac.fanfare(actx);Nhac.cheer(actx,3);}
+  showWord(b.word);shake=16;
+  nextBossT=playT+Math.max(30000,45000-b.n*3000);
+}
+function throwFire(b,k){
+  for(let i=0;i<k;i++){
+    const tx=W*(.15+Math.random()*.7),ty=H*(.35+Math.random()*.5);
+    fballs.push({x:b.x,y:b.y,sx:b.x,sy:b.y,tx,ty,z:b.z,z0:b.z,zs:.00042+b.n*.00008,r:6,dead:false,delay:i*260});
+  }
+}
+function killFire(f){f.dead=true;burst(f.x,f.y,"#ff9f43",12);sndKill();score+=5;$("score").textContent=score;addCombo(f.x,f.y);}
+function updateBoss(dt,now){
+  const b=boss;if(!b)return;
+  const sp=1+b.n*.15;
+  if(b.phase==="in"){b.z-=.0005*dt;if(b.z<=.6){b.z=.6;b.phase="fight";}}
+  else if(b.phase==="fight"){
+    b.x+=b.vx*dt*.06*sp;const m=W*.16;if(b.x<m){b.x=m;b.vx=Math.abs(b.vx);}if(b.x>W-m){b.x=W-m;b.vx=-Math.abs(b.vx);}
+    b.y=H*.36+Math.sin(now/600+b.wob)*H*.05;
+    if(playT>=b.nextAtk){
+      b.nextAtk=playT+Math.max(1700,4300-b.n*380);
+      if(Math.random()<.42+Math.min(.2,b.n*.04)){b.phase="charge";toast("⚠️ Boss lao tới! Chém mạnh để đẩy lùi!");sndHurt();}
+      else throwFire(b,Math.min(5,1+Math.floor(b.n/1.5)));
+    }
+  }else if(b.phase==="charge"){
+    b.z-=(.00024+b.n*.00005)*dt;b.x+=(W/2-b.x)*.004*dt*.06;
+    if(b.z<=0){hurt(null,bossDmg(b.n));b.z=.6;b.phase="fight";b.nextAtk=playT+2500;}
+  }
+  b.r=b.rBase*(.55+(1-b.z)*1.2);
+  for(const f of fballs){
+    if(f.dead)continue;if(f.delay>0){f.delay-=dt;continue;}
+    f.z-=f.zs*dt;const t=Math.max(0,Math.min(1,1-f.z/f.z0));
+    f.x=f.sx+(f.tx-f.sx)*t;f.y=f.sy+(f.ty-f.sy)*t;f.r=Math.min(W,H)*.028*(.5+t*1.6);
+    if(f.z<=0){f.dead=true;burst(f.x,f.y,"#ff6b2a",18);hurt(null,1);}
+  }
+  fballs=fballs.filter(f=>!f.dead);
+}
+function drawBoss(now){
+  const b=boss;if(!b)return;
+  const wob=Math.sin(now/220+b.wob)*b.r*.05,hit=now-b.flashT<120,ch=b.phase==="charge";
+  ctx.save();ctx.translate(b.x+(ch?(Math.random()-.5)*6:0),b.y+wob);
+  /* hào quang đỏ, khi lao tới thì nhấp nháy mạnh */
+  const g=ctx.createRadialGradient(0,0,b.r*.3,0,0,b.r*1.7);
+  g.addColorStop(0,"rgba(255,60,90,"+(ch?.55+.25*Math.sin(now/60):.35)+")");g.addColorStop(1,"rgba(255,60,90,0)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,b.r*1.7,0,7);ctx.fill();
+  if(b.img){const d=b.r*2.5;ctx.rotate(Math.sin(now/400+b.wob)*.08);ctx.drawImage(b.img,-d/2,-d/2,d,d);}
+  else{
+    ctx.fillStyle="#7b2cbf";ctx.beginPath();ctx.arc(0,0,b.r,0,7);ctx.fill();
+    ctx.fillStyle="#ffd166";for(const sx of[-1,1]){ctx.beginPath();ctx.moveTo(sx*b.r*.5,-b.r*.75);ctx.lineTo(sx*b.r*.85,-b.r*1.35);ctx.lineTo(sx*b.r*.85,-b.r*.55);ctx.fill();}
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(-b.r*.35,-b.r*.1,b.r*.2,0,7);ctx.arc(b.r*.35,-b.r*.1,b.r*.2,0,7);ctx.fill();
+    ctx.fillStyle="#d00000";ctx.beginPath();ctx.arc(-b.r*.32,-b.r*.08,b.r*.09,0,7);ctx.arc(b.r*.38,-b.r*.08,b.r*.09,0,7);ctx.fill();
+    ctx.strokeStyle="#10131c";ctx.lineWidth=b.r*.08;ctx.beginPath();ctx.arc(0,b.r*.5,b.r*.32,Math.PI+.4,-.4);ctx.stroke();
+  }
+  /* lông mày giận dữ + vương miện */
+  ctx.strokeStyle="#d00000";ctx.lineWidth=Math.max(4,b.r*.09);ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(-b.r*.6,-b.r*.42);ctx.lineTo(-b.r*.15,-b.r*.28);ctx.moveTo(b.r*.6,-b.r*.42);ctx.lineTo(b.r*.15,-b.r*.28);ctx.stroke();
+  ctx.font=Math.round(b.r*.7)+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("👑",0,-b.r*1.15);
+  if(hit){ctx.globalCompositeOperation="lighter";ctx.fillStyle="rgba(255,255,255,.55)";ctx.beginPath();ctx.arc(0,0,b.r*1.05,0,7);ctx.fill();ctx.globalCompositeOperation="source-over";}
+  ctx.restore();
+  /* vòng cảnh báo khi lao tới: càng gần càng đỏ */
+  if(ch){ctx.strokeStyle="rgba(255,50,50,"+(.5+.5*Math.sin(now/80))+")";ctx.lineWidth=6;ctx.beginPath();ctx.arc(b.x,b.y,b.r*(1.25+(1-b.z)*.3),0,7);ctx.stroke();}
+  /* thanh máu */
+  const bw=Math.min(460,W*.62),bx=(W-bw)/2,by=Math.max(104,H*.14);
+  ctx.fillStyle="rgba(13,16,32,.85)";ctx.beginPath();ctx.roundRect(bx-10,by-30,bw+20,52,16);ctx.fill();
+  ctx.fillStyle="#fff";ctx.font="800 17px 'Baloo 2','Be Vietnam Pro',sans-serif";ctx.textAlign="left";ctx.textBaseline="middle";
+  ctx.fillText("👹 "+b.name+" · cấp "+b.n,bx,by-14);
+  ctx.textAlign="right";ctx.fillStyle="#ffb4a8";ctx.fillText("đòn: -"+bossDmg(b.n)+"♥",bx+bw,by-14);
+  ctx.fillStyle="rgba(255,255,255,.15)";ctx.beginPath();ctx.roundRect(bx,by,bw,12,6);ctx.fill();
+  const f=Math.max(0,b.hp/b.hpMax);ctx.fillStyle=f>.5?"#ff4d6d":f>.25?"#ff9f43":"#ffd166";
+  ctx.beginPath();ctx.roundRect(bx,by,Math.max(6,bw*f),12,6);ctx.fill();
+  ctx.textBaseline="alphabetic";
+  /* chữ tiếng Anh dưới boss */
+  drawMonLabel({x:b.x,y:b.y,r:b.r,word:b.word,c:"#ff4d6d"},wob);
+}
+function drawFire(f,now){
+  if(f.delay>0)return;
+  const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,f.r*1.8);
+  g.addColorStop(0,"rgba(255,255,200,1)");g.addColorStop(.35,"rgba(255,170,40,.95)");g.addColorStop(1,"rgba(255,60,20,0)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(f.x,f.y,f.r*1.8,0,7);ctx.fill();
+  for(let i=0;i<3;i++){ctx.fillStyle="rgba(255,120,30,"+(.4-i*.12)+")";ctx.beginPath();ctx.arc(f.x-(f.x-f.sx)*.04*(i+1),f.y-(f.y-f.sy)*.04*(i+1)+Math.sin(now/50+i)*2,f.r*(.8-i*.18),0,7);ctx.fill();}
 }
 
 /* ============ Kiếm & tơ ============ */
@@ -335,14 +475,18 @@ function updateSword(t,now,fresh){
   s.ux+=(raw.ux-s.ux)*kd;s.uy+=(raw.uy-s.uy)*kd;
   const L0=Math.hypot(s.ux,s.uy)||1;s.ux/=L0;s.uy/=L0;
   s.size+=(raw.size-s.size)*.3;
-  s.b={x:s.a.x+s.ux*s.size*2.6,y:s.a.y+s.uy*s.size*2.6};
+  s.b={x:s.a.x+s.ux*s.size*2.6*swordMult,y:s.a.y+s.uy*s.size*2.6*swordMult};
   if(playing){
     /* quét cả vệt chém giữa 2 khung hình: vung thật nhanh vẫn trúng quái */
     const n=pb?6:1;
+    /* boss phải bị VUNG kiếm trúng (đầu kiếm di chuyển nhanh), để kiếm đứng yên không tính */
+    const swing=!!pb&&dist(pb,s.b)>s.size*.3;
     for(let i=1;i<=n;i++){
       const f=pb?i/n:1,a={x:pa.x+(s.a.x-pa.x)*f,y:pa.y+(s.a.y-pa.y)*f};
       const b=pb?{x:pb.x+(s.b.x-pb.x)*f,y:pb.y+(s.b.y-pb.y)*f}:s.b;
       for(const m of monsters)if(!m.dead&&!m.wrapped&&segCircle(a,b,m,m.r))killMonster(m,"sword");
+      for(const f of fballs)if(!f.dead&&segCircle(a,b,f,f.r*1.2))killFire(f);
+      if(swing&&boss&&boss.hp>0&&segCircle(a,b,boss,boss.r*.85)&&now-(boss.cd[t.id]||0)>320){boss.cd[t.id]=now;hitBoss(swordMult>=1.8?2:1,(a.x+b.x)/2,(a.y+b.y)/2);}
     }
   }
   t.lastSword=s;
@@ -366,7 +510,11 @@ cv.addEventListener("pointermove",e=>{
   const q=pointers[e.pointerId];if(!q)return;
   const p=pt(e);
   if(mode==="touch"&&playing){
-    for(const m of monsters)if(!m.dead&&!m.wrapped&&segCircle(q.p,p,m,m.r))killMonster(m,"sword");
+    const g=1+(swordMult-1)*.5;
+    for(const m of monsters)if(!m.dead&&!m.wrapped&&segCircle(q.p,p,m,m.r*g))killMonster(m,"sword");
+    for(const f of fballs)if(!f.dead&&segCircle(q.p,p,f,f.r*1.3*g))killFire(f);
+    const now=performance.now();
+    if(dist(q.p,p)>6&&boss&&boss.hp>0&&segCircle(q.p,p,boss,boss.r*.85*g)&&now-(boss.cd["p"+e.pointerId]||0)>320){boss.cd["p"+e.pointerId]=now;hitBoss(swordMult>=1.8?2:1,p.x,p.y);}
     q.trail=p;
   }
   q.p=p;
@@ -426,8 +574,15 @@ function drawMonLabel(m,wob){
   ctx.fillText(label,m.x,m.y+m.r+24+wob);
   ctx.textBaseline="alphabetic";
 }
-function drawSword(s,now,trail){
+function drawSword(s,now,trail,gold){
   ctx.lineCap="round";
+  if(gold){ /* kiếm combo: hào quang vàng lửa bao quanh */
+    const pu=.7+.3*Math.sin(now/60);
+    ctx.strokeStyle="rgba(255,190,60,"+(.22*pu)+")";ctx.lineWidth=s.size*1.1;
+    ctx.beginPath();ctx.moveTo(s.a.x,s.a.y);ctx.lineTo(s.b.x,s.b.y);ctx.stroke();
+    ctx.strokeStyle="rgba(255,220,120,"+(.35*pu)+")";ctx.lineWidth=s.size*.7;
+    ctx.beginPath();ctx.moveTo(s.a.x,s.a.y);ctx.lineTo(s.b.x,s.b.y);ctx.stroke();
+  }
   const gx=-s.uy,gy=s.ux,len=Math.hypot(s.b.x-s.a.x,s.b.y-s.a.y);
   /* vệt chém mờ dần theo đuôi kiếm */
   if(trail&&trail.length>2){
@@ -495,7 +650,13 @@ function drawSword(s,now,trail){
 function frame(now){
   requestAnimationFrame(frame);
   resize();
-  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const fdt=lastFrameT?Math.min(50,now-lastFrameT):16;lastFrameT=now;
+  if(playing){playT+=fdt;
+    if(combo>0&&playT-lastHitT>3000){combo=0;setCombo(false);}}
+  {const tgt=swordPower(),k=tgt>swordMult?.08:.04;const old=swordMult;swordMult+=(tgt-swordMult)*k;
+    if((old<=1.55)!==(swordMult<=1.55))setCombo(false);}
+  const shx=shake>0?(Math.random()-.5)*shake:0,shy=shake>0?(Math.random()-.5)*shake:0;shake=Math.max(0,shake-.6);
+  ctx.setTransform(dpr,0,0,dpr,shx*dpr,shy*dpr);
   ctx.clearRect(0,0,W,H);
   if(mode==="cam"&&video.videoWidth){
     const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s;
@@ -515,7 +676,9 @@ function frame(now){
   if(playing){
     /* sinh quái */
     const gap=Math.max(1100,2600-level*180);
-    if(now-lastSpawn>gap){lastSpawn=now;spawnMonster();}
+    if(!boss&&playT>=nextBossT)spawnBoss();
+    if(!boss&&now-lastSpawn>gap){lastSpawn=now;spawnMonster();}
+    updateBoss(fdt,now);
     /* quái tiến lại gần: to dần lên */
     for(const m of monsters){
       if(m.wrapped){if(--m.wt<=0){m.dead=true;burst(m.x,m.y,"#fff",14);}continue;}
@@ -529,12 +692,17 @@ function frame(now){
     for(const w of webs){
       w.x+=w.vx;w.y+=w.vy;w.life--;
       for(const m of monsters)if(!m.wrapped&&!m.dead&&dist(w,m)<m.r){killMonster(m,"web");w.life=0;break;}
+      if(w.life>0)for(const f of fballs)if(!f.dead&&f.delay<=0&&dist(w,f)<f.r*1.5){killFire(f);w.life=0;break;}
+      if(w.life>0&&boss&&boss.hp>0&&dist(w,boss)<boss.r){hitBoss(2,w.x,w.y);w.life=0;}
     }
     webs=webs.filter(w=>w.life>0&&w.x>-60&&w.x<W+60&&w.y>-60&&w.y<H+60);
   }
   /* quái xa vẽ trước, gần vẽ sau */
   const ms=[...monsters].sort((a,b)=>(b.z||0)-(a.z||0));
+  if(boss&&boss.z>.5)drawBoss(now);
   for(const m of ms)drawMonster(m,now);
+  if(boss&&boss.z<=.5)drawBoss(now);
+  for(const f of fballs)drawFire(f,now);
   /* tơ */
   ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=2.5;
   for(const w of webs){
@@ -556,7 +724,7 @@ function frame(now){
         s={a:{x:s.a.x+ox,y:s.a.y+oy},b:{x:s.b.x+ox,y:s.b.y+oy},ux:s.ux,uy:s.uy,size:s.size};
       }
       ctx.globalAlpha=age>550?Math.max(0,1-(age-550)/250):1;
-      drawSword(s,now,h.trail);
+      drawSword(Object.assign({},s,{size:s.size*Math.sqrt(swordMult)}),now,h.trail,swordMult>1.55);
       ctx.globalAlpha=1;
     }
   }
@@ -573,6 +741,10 @@ function frame(now){
     for(let i=0;i<4;i++){x+=Math.cos(b.a)*b.len/4+(Math.random()-.5)*10;y+=Math.sin(b.a)*b.len/4+(Math.random()-.5)*10;ctx.lineTo(x,y);}
     ctx.stroke();
   }
+  ctx.globalAlpha=1;
+  floats=floats.filter(f=>f.life>0);
+  for(const f of floats){f.y-=1.2;f.life-=.022;ctx.globalAlpha=Math.max(0,f.life);ctx.fillStyle=f.c;
+    ctx.font="800 "+(f.big?34:24)+"px 'Baloo 2',sans-serif";ctx.textAlign="center";ctx.strokeStyle="rgba(0,0,0,.6)";ctx.lineWidth=4;ctx.strokeText(f.t,f.x,f.y);ctx.fillText(f.t,f.x,f.y);}
   ctx.globalAlpha=1;
   if(flash>0){ctx.fillStyle="rgba(255,60,60,"+flash*.35+")";ctx.fillRect(0,0,W,H);flash-=.06;}
   if(bannerT&&now-bannerT>1900){$("banner").hidden=true;bannerT=0;}

@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Khám Phá Vũ Trụ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<style>
+:root{--ink:#f4f1ff;--mute:#b9b4d6;--panel:rgba(14,14,38,.86);--line:rgba(255,255,255,.16);--gold:#ffcf4a;--display:"Baloo 2",system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#03030c;color:var(--ink);font-family:"Be Vietnam Pro",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:6px 14px;font-family:var(--display);font-weight:800;font-size:16px;backdrop-filter:blur(8px);white-space:nowrap}
+.btn[aria-pressed="true"],.btn.on{background:var(--gold);color:#2a1800;border-color:transparent}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+#top{position:fixed;top:0;left:0;right:0;display:flex;gap:6px;padding:8px 10px;align-items:center;flex-wrap:wrap;pointer-events:none;z-index:5}
+#top>*{pointer-events:auto}
+#top h1{font-family:var(--display);font-weight:800;font-size:clamp(17px,2.4vw,26px);margin:0 6px 0 2px;color:var(--gold);text-shadow:0 2px 8px #000}
+#top .sp{flex:1}
+#date{font-weight:700;font-size:13px;color:var(--mute);background:var(--panel);border-radius:999px;padding:6px 12px}
+#chips{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));overflow-x:auto;z-index:5;scrollbar-width:none;touch-action:pan-x}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:center;gap:6px;background:var(--panel);border:2px solid var(--line);border-radius:999px;min-height:48px;padding:4px 14px 4px 6px;font-family:var(--display);font-weight:800;font-size:16px}
+.chip i{width:34px;height:34px;border-radius:50%;display:block;flex:none;box-shadow:inset -6px -6px 10px rgba(0,0,0,.45)}
+.chip.on{border-color:var(--gold);background:rgba(255,207,74,.2)}
+#card{position:fixed;z-index:6;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;
+  right:10px;top:64px;width:min(360px,44vw);max-height:calc(100vh - 140px);overflow:auto;touch-action:pan-y}
+#card h2{font-family:var(--display);font-weight:800;font-size:28px;margin:0;line-height:1.05;color:var(--gold)}
+#card h2 small{display:block;font-size:17px;color:#8fd3ff;cursor:pointer}
+#card p{margin:0;font-size:15.5px;line-height:1.45}
+#card .facts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#card .facts div{background:rgba(255,255,255,.07);border-radius:12px;padding:6px 10px;font-size:13px;color:var(--mute)}
+#card .facts b{display:block;color:var(--ink);font-size:15px}
+#card .acts{display:flex;gap:6px;flex-wrap:wrap}
+#card .acts .btn{flex:1;min-width:120px;font-size:15px}
+.lay{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:rgba(255,255,255,.07);border:2px solid transparent;border-radius:14px;padding:8px 10px;min-height:48px}
+.lay i{width:22px;height:22px;border-radius:50%;flex:none;border:2px solid rgba(255,255,255,.6)}
+.lay b{display:block;font-family:var(--display);font-size:17px;line-height:1.1}
+.lay span{font-size:12.5px;color:#8fd3ff}
+.lay.on{border-color:var(--gold);background:rgba(255,207,74,.18)}
+#x{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);font-size:18px}
+.tag{position:fixed;z-index:3;transform:translate(-50%,-140%);font-family:var(--display);font-weight:800;font-size:14px;color:#fff;text-shadow:0 1px 4px #000,0 0 8px #000;pointer-events:none;white-space:nowrap}
+.tag.l{transform:translate(-50%,-50%);background:rgba(8,8,24,.8);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
+#hint{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:4;background:rgba(8,8,24,.8);border-radius:999px;padding:6px 16px;font-weight:700;font-size:14px;max-width:94vw;text-align:center;pointer-events:none}
+#ship{position:fixed;inset:0;z-index:2;pointer-events:none}
+#ship .win{position:absolute;inset:0;border:14px solid #1b2238;border-radius:38px;box-shadow:inset 0 0 0 3px #4b5a86,inset 0 0 90px 30px rgba(10,14,34,.85)}
+#ship .win::before,#ship .win::after{content:"";position:absolute;top:0;bottom:0;width:6px;opacity:.8;background:linear-gradient(90deg,#141a2e,#3a4670,#141a2e)}
+#ship .win::before{left:9%;transform:skewX(7deg)}#ship .win::after{right:9%;transform:skewX(-7deg)}
+#cock{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+#ship.img .win{display:none}
+#ship.img #dash{background:rgba(14,18,36,.82)}
+#warp{position:absolute;inset:0;width:100%;height:100%}
+#ship .aim{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border:2px solid rgba(120,255,200,.7);border-radius:50%}
+#ship .aim::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#78ffc8;border-radius:50%}
+#dash{position:absolute;left:10px;right:10px;bottom:66px;display:flex;gap:8px;align-items:stretch;pointer-events:auto;
+  background:linear-gradient(#232c4a,#12172b);border:2px solid #4b5a86;border-radius:20px;padding:8px 10px}
+#dash .hud{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;font-size:13.5px;color:#9fe8c8;font-weight:700}
+#dash .hud b{font-family:var(--display);font-size:19px;color:#78ffc8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dash .hud span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dash button{flex:none;min-width:92px;min-height:58px;border-radius:16px;border:2px solid #ff9f43;background:#3a2410;font-family:var(--display);font-weight:800;font-size:17px;touch-action:none}
+#dash button.on{background:#ff9f43;color:#2a1200}
+#dash #s-warp{border-color:#8fd3ff;background:#10283a}#dash #s-warp.on{background:#8fd3ff;color:#062030}
+@media (max-width:700px){#dash{flex-wrap:wrap}#dash .hud{flex-basis:100%}#dash .hud span{white-space:normal}#dash button{flex:1;min-height:52px}}
+body.tau #hint{display:none!important}
+body.tau #card{top:64px;bottom:auto;max-height:38vh}
+@media (min-width:701px) and (orientation:landscape){body.tau #card{right:26px;top:70px}}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#03030c;z-index:20;font-family:var(--display);font-size:26px;color:var(--gold);text-align:center;padding:20px}
+#views{display:flex;gap:6px;flex-basis:100%;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+#views::-webkit-scrollbar{display:none}
+#views .btn{flex:none}
+@media (max-width:700px),(orientation:portrait){
+  #card{left:8px;right:8px;top:auto;bottom:70px;width:auto;max-height:40vh;border-radius:20px}
+  #top .btn{min-height:40px;padding:4px 11px;font-size:14.5px}
+  #date{display:none}
+  #hint{bottom:auto;top:108px;font-size:13px;width:max-content}
+}
+@media (max-height:480px) and (orientation:landscape){
+  #card{top:54px;max-height:calc(100vh - 118px);width:min(330px,42vw);padding:10px 12px}
+  #card h2{font-size:22px}#card p{font-size:14px}
+  .chip{min-height:42px}.chip i{width:28px;height:28px}
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="load"><div><img src="vt_phihanhgia.webp" alt="" style="height:min(40vh,280px);display:block;margin:0 auto 10px" onerror="this.remove()">🚀 Đang chuẩn bị tàu vũ trụ…</div></div>
+
+<div id="top">
+  <a class="btn" href="./" aria-label="Về sân chơi">⌂</a>
+  <h1>🪐 Khám Phá Vũ Trụ</h1>
+  <span class="sp"></span>
+  <span id="date"></span>
+  <button class="btn" id="b-speed">⏩ Vừa</button>
+  <button class="btn" id="b-voice">🔊</button>
+  <div id="views">
+    <button class="btn" data-v="nghieng" aria-pressed="true">🔭 Toàn cảnh</button>
+    <button class="btn" data-v="tren">⬇️ Từ trên</button>
+    <button class="btn" data-v="tau">🚀 Lái tàu</button>
+    <button class="btn" data-v="pov">🌍 Từ Trái Đất</button>
+    <button class="btn" data-v="thienha">🌌 Ngân Hà</button>
+  </div>
+</div>
+
+<div id="ship" hidden>
+  <canvas id="warp"></canvas>
+  <div class="win"></div>
+  <img id="cock" src="vt_buonglai.webp" alt="" onload="this.parentNode.classList.add('img')" onerror="this.remove()">
+  <div class="aim"></div>
+  <div id="dash">
+    <div class="hud"><b id="s-dest">👨‍🚀 Chọn nơi muốn tới ở hàng dưới</b><span id="s-dist">Kéo màn hình để nhìn quanh buồng lái</span><span id="s-note">Cả hệ Mặt Trời đang lao đi 230 km mỗi giây quanh Ngân Hà</span></div>
+    <button id="s-thr">🔥 Ga</button>
+    <button id="s-warp">⚡ Siêu tốc</button>
+  </div>
+</div>
+<div id="hint">👆 Chạm vào một hành tinh để bay tới · kéo để xoay · chụm 2 ngón để phóng to</div>
+<div id="card" hidden></div>
+<div id="chips"></div>
+<div id="tags"></div>
+
+<script src="giong.js?v=3"></script>
+<script src="gioihan.js"></script>
+<script type="module">
+import * as THREE from "three";
+import {OrbitControls} from "./OrbitControls.js";
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ================= DỮ LIỆU ================= */
+/* d = khoảng cách vẽ, r = cỡ vẽ (đã phóng to cho dễ nhìn), P = số ngày đi hết 1 vòng quanh Mặt Trời,
+   spin = số ngày tự quay 1 vòng, tilt = độ nghiêng trục. layers: từ ngoài vào trong, r = bán kính ngoài của lớp. */
+const L=(vi,en,r,c,t)=>({vi,en,r,c,t});
+const ROCK=[L("Vỏ","crust",1,"#8a6a4a","Lớp đá cứng ngoài cùng, mỏng như vỏ quả táo."),L("Lớp phủ","mantle",.93,"#d9622b","Đá nóng, dẻo như kẹo kéo, dày nhất."),L("Lõi","core",.5,"#ffd166","Quả cầu sắt nóng ở chính giữa.")];
+const BODIES=[
+ {id:"sun",vi:"Mặt Trời",en:"the Sun",c:"#ffb02e",d:0,r:5,P:0,spin:27,tilt:7,star:true,
+  say:"Mặt Trời là một ngôi sao, một quả cầu lửa khổng lồ. Nó to tới mức nhét vừa hơn một triệu Trái Đất. Mọi hành tinh đều bay quanh Mặt Trời.",
+  facts:[["Loại","Ngôi sao"],["To gấp Trái Đất","109 lần"],["Bề mặt nóng","5.500 °C"],["Tuổi","4,6 tỉ năm"]],
+  surf:"Bề mặt Mặt Trời sôi sùng sục như nồi cháo. Những đốm tối là vết đen, chỗ đó nguội hơn một chút. Thỉnh thoảng có lưỡi lửa khổng lồ phun ra, to hơn cả Trái Đất.",
+  layers:[L("Quang quyển","photosphere",1,"#ffcf4a","Lớp sáng chói mà mắt ta nhìn thấy."),L("Vùng đối lưu","convection zone",.94,"#ff9a1f","Khí nóng trồi lên, khí nguội chìm xuống, như nước đang sôi."),L("Vùng bức xạ","radiative zone",.7,"#ff6a1a","Ánh sáng phải mất hàng nghìn năm mới chui ra khỏi đây."),L("Lõi","core",.26,"#fff3b0","Lò lửa 15 triệu độ, nơi Mặt Trời tạo ra ánh sáng.")]},
+ {id:"mercury",vi:"Sao Thủy",en:"Mercury",c:"#a8a29a",d:10,r:.55,P:88,spin:59,tilt:0,
+  say:"Sao Thủy là hành tinh nhỏ nhất và ở gần Mặt Trời nhất. Một năm ở đây chỉ dài 88 ngày. Ban ngày nóng bỏng, ban đêm lạnh cóng.",
+  facts:[["Một năm","88 ngày"],["Mặt trăng","0"],["Ban ngày","430 °C"],["Ban đêm","−180 °C"]],
+  surf:"Bề mặt Sao Thủy lỗ chỗ hố thiên thạch, trông rất giống Mặt Trăng. Ở đây gần như không có không khí.",
+  layers:[L("Vỏ","crust",1,"#9a948c","Lớp đá xám đầy hố thiên thạch."),L("Lớp phủ","mantle",.93,"#b8703a","Lớp đá mỏng."),L("Lõi sắt","iron core",.82,"#ffd166","Lõi sắt cực lớn, chiếm gần hết hành tinh.")]},
+ {id:"venus",vi:"Sao Kim",en:"Venus",c:"#e8c27a",d:14,r:.92,P:225,spin:-243,tilt:3,
+  say:"Sao Kim là hành tinh nóng nhất. Mây dày đặc giữ nhiệt lại như một chiếc chăn. Sao Kim quay ngược so với các hành tinh khác.",
+  facts:[["Một năm","225 ngày"],["Mặt trăng","0"],["Nhiệt độ","465 °C"],["To bằng","gần bằng Trái Đất"]],
+  surf:"Ta không nhìn thấy mặt đất Sao Kim vì mây vàng che kín. Bên dưới là núi lửa và đồng bằng đá nóng rực.",layers:ROCK},
+ {id:"earth",vi:"Trái Đất",en:"Earth",c:"#3d8bff",d:19,r:1,P:365.25,spin:1,tilt:23.4,
+  say:"Trái Đất là nhà của chúng mình. Đây là hành tinh duy nhất ta biết có sự sống. Màu xanh dương là biển, màu xanh lá và nâu là đất liền, màu trắng là mây.",
+  facts:[["Một năm","365 ngày"],["Một ngày","24 giờ"],["Mặt trăng","1"],["Nước che phủ","71%"]],
+  surf:"Con hãy xoay quả địa cầu để tìm Việt Nam nhé! Phần sáng là ban ngày, phần tối là ban đêm.",
+  layers:[L("Vỏ","crust",1,"#6b8f4e","Lớp đá mỏng mà chúng mình đang đứng lên, có núi, biển và rừng."),L("Lớp phủ","mantle",.94,"#e0622a","Đá nóng chảy chậm như kẹo kéo. Núi lửa phun lên từ đây."),L("Lõi ngoài","outer core",.55,"#ff9f1c","Sắt lỏng nóng chảy, tạo ra từ trường che chở Trái Đất."),L("Lõi trong","inner core",.3,"#fff3b0","Quả cầu sắt đặc, nóng bằng bề mặt Mặt Trời.")],
+  atmo:[L("Tầng đối lưu","troposphere",1.07,"#8fd3ff","☁️ Sát mặt đất. Mây, mưa, gió và máy bay đều ở đây. Chúng mình thở không khí của tầng này."),L("Tầng bình lưu","stratosphere",1.15,"#5fa8ff","🛡️ Có lớp ô-dôn chắn tia nắng độc hại cho chúng mình."),L("Tầng trung lưu","mesosphere",1.24,"#4a6fe0","☄️ Lạnh nhất. Sao băng cháy sáng ở tầng này."),L("Tầng nhiệt","thermosphere",1.38,"#7a4ad8","🌈 Có cực quang lung linh và trạm vũ trụ đang bay."),L("Tầng ngoài","exosphere",1.56,"#3a2a7a","🛰️ Không khí cực loãng, vệ tinh bay ở đây. Ra khỏi tầng này là vũ trụ.")]},
+ {id:"moon",vi:"Mặt Trăng",en:"the Moon",c:"#cfcfcf",d:2.6,r:.32,P:27.3,spin:27.3,tilt:6,moon:"earth",
+  say:"Mặt Trăng bay quanh Trái Đất. Mặt Trăng không tự sáng, nó chỉ phản chiếu ánh sáng Mặt Trời. Con người đã từng đặt chân lên đây.",
+  facts:[["Quanh Trái Đất","27 ngày"],["Cách Trái Đất","384.000 km"],["Không khí","Không có"],["Người đã lên","12 người"]],
+  surf:"Mặt Trăng đầy hố tròn do thiên thạch đâm vào. Những mảng tối là đồng bằng dung nham đã nguội.",layers:ROCK},
+ {id:"mars",vi:"Sao Hỏa",en:"Mars",c:"#d2573a",d:25,r:.7,P:687,spin:1.03,tilt:25,
+  say:"Sao Hỏa là hành tinh đỏ vì đất ở đây có nhiều gỉ sắt. Sao Hỏa có ngọn núi lửa cao nhất hệ Mặt Trời. Robot của con người đang chạy trên đó.",
+  facts:[["Một năm","687 ngày"],["Mặt trăng","2"],["Nhiệt độ","−60 °C"],["Núi cao nhất","22 km"]],
+  surf:"Mặt đất Sao Hỏa là sa mạc đỏ, có bão bụi khổng lồ. Hai đầu cực có băng trắng.",layers:ROCK},
+ {id:"jupiter",vi:"Sao Mộc",en:"Jupiter",c:"#d9a86c",d:37,r:3.2,P:4333,spin:.41,tilt:3,
+  say:"Sao Mộc là hành tinh lớn nhất, to gấp 11 lần Trái Đất. Nó là quả cầu khí khổng lồ, không có mặt đất để đứng. Vết Đỏ Lớn là một cơn bão đã thổi hàng trăm năm.",
+  facts:[["Một năm","12 năm Trái Đất"],["Mặt trăng","95"],["Một ngày","10 giờ"],["Loại","Khí khổng lồ"]],
+  surf:"Những sọc màu là các dải mây thổi ngược chiều nhau. Vết Đỏ Lớn là cơn bão to hơn cả Trái Đất.",
+  layers:[L("Khí quyển","atmosphere",1,"#d9a86c","Mây khí hi-đrô và hê-li dày đặc."),L("Hi-đrô lỏng","liquid hydrogen",.85,"#b98a5a","Khí bị nén chặt thành chất lỏng."),L("Hi-đrô kim loại","metallic hydrogen",.6,"#6b7fd1","Bị ép mạnh tới mức dẫn điện như kim loại."),L("Lõi","core",.22,"#ffd166","Lõi đá và băng nóng ở giữa.")]},
+ {id:"saturn",vi:"Sao Thổ",en:"Saturn",c:"#e3cf9a",d:49,r:2.7,P:10759,spin:.45,tilt:26.7,ring:true,
+  say:"Sao Thổ có vành đai đẹp nhất. Vành đai làm từ hàng tỉ mảnh băng và đá. Sao Thổ nhẹ tới mức có thể nổi trên nước.",
+  facts:[["Một năm","29 năm Trái Đất"],["Mặt trăng","146"],["Vành đai","Băng và đá"],["Loại","Khí khổng lồ"]],
+  surf:"Sao Thổ là quả cầu khí màu vàng nhạt với các dải mây mờ. Vành đai rộng nhưng rất mỏng.",
+  layers:[L("Khí quyển","atmosphere",1,"#e3cf9a","Mây khí hi-đrô và hê-li."),L("Hi-đrô lỏng","liquid hydrogen",.85,"#c7a96a","Khí bị nén thành chất lỏng."),L("Hi-đrô kim loại","metallic hydrogen",.5,"#6b7fd1","Lớp hi-đrô dẫn điện."),L("Lõi","core",.2,"#ffd166","Lõi đá và băng.")]},
+ {id:"uranus",vi:"Sao Thiên Vương",en:"Uranus",c:"#9be3e6",d:60,r:1.8,P:30687,spin:-.72,tilt:97.8,
+  say:"Sao Thiên Vương là hành tinh nằm nghiêng, nó lăn quanh Mặt Trời như một quả bóng. Ở đây rất lạnh, khoảng âm 220 độ.",
+  facts:[["Một năm","84 năm Trái Đất"],["Mặt trăng","28"],["Nhiệt độ","−220 °C"],["Loại","Băng khổng lồ"]],
+  surf:"Sao Thiên Vương màu xanh ngọc nhạt, gần như trơn láng vì khí mê-tan phủ kín.",
+  layers:[L("Khí quyển","atmosphere",1,"#9be3e6","Khí hi-đrô, hê-li và mê-tan tạo màu xanh ngọc."),L("Lớp băng","icy mantle",.8,"#4aa8d8","Nước, a-mô-ni-ắc và mê-tan đặc sệt, nóng."),L("Lõi đá","rocky core",.25,"#b98a5a","Lõi đá nhỏ ở giữa.")]},
+ {id:"neptune",vi:"Sao Hải Vương",en:"Neptune",c:"#3f66e0",d:69,r:1.7,P:60190,spin:.67,tilt:28,
+  say:"Sao Hải Vương ở xa Mặt Trời nhất. Gió ở đây mạnh nhất hệ Mặt Trời, thổi nhanh hơn cả máy bay phản lực.",
+  facts:[["Một năm","165 năm Trái Đất"],["Mặt trăng","16"],["Gió","2.000 km/giờ"],["Loại","Băng khổng lồ"]],
+  surf:"Sao Hải Vương xanh thẫm như biển sâu, có những vệt mây trắng và các cơn bão tối màu.",
+  layers:[L("Khí quyển","atmosphere",1,"#3f66e0","Khí hi-đrô, hê-li và mê-tan tạo màu xanh thẫm."),L("Lớp băng","icy mantle",.8,"#2a8ad8","Nước, a-mô-ni-ắc và mê-tan đặc sệt."),L("Lõi đá","rocky core",.25,"#b98a5a","Lõi đá to cỡ Trái Đất.")]}
+];
+const BY={};for(const b of BODIES)BY[b.id]=b;
+
+/* ================= GIỌNG ================= */
+let voice=true;try{voice=localStorage.getItem("vt_voice")!=="0";}catch(e){}
+function say(t){if(voice&&window.GIONG)GIONG.vi(t,{rate:.95,pitch:1.05});}
+function sayEn(t){if(window.GIONG)GIONG.en(t,{rate:.8});}
+$("b-voice").textContent=voice?"🔊":"🔇";
+$("b-voice").onclick=()=>{voice=!voice;try{localStorage.setItem("vt_voice",voice?"1":"0");}catch(e){}$("b-voice").textContent=voice?"🔊":"🔇";if(!voice&&window.GIONG)GIONG.stop();};
+
+/* ================= KHUNG CẢNH 3D ================= */
+const canvas=$("gl");
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});}
+catch(e){$("load").textContent="Máy này chưa bật đồ họa 3D (WebGL). Hãy thử mở bằng Chrome hoặc Safari bản mới.";throw e;}
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(50,1,.05,6000);
+camera.position.set(0,55,105);
+const ctl=new OrbitControls(camera,canvas);
+ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.enablePan=false;ctl.minDistance=1.2;ctl.maxDistance=420;ctl.rotateSpeed=.7;ctl.zoomSpeed=.9;
+scene.add(new THREE.AmbientLight(0x8890b0,.5));
+const sunLight=new THREE.PointLight(0xfff2dd,3.2,0,0);scene.add(sunLight);
+const TL=new THREE.TextureLoader();
+const tex=(f,srgb)=>{const t=TL.load(f);if(srgb!==false)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;};
+
+/* ---- sao nền ---- */
+{const N=2600,pos=new Float32Array(N*3),col=new Float32Array(N*3);
+ for(let i=0;i<N;i++){const u=Math.random()*2-1,a=Math.random()*6.283,s=Math.sqrt(1-u*u),R=1500+Math.random()*600;
+   pos[i*3]=R*s*Math.cos(a);pos[i*3+1]=R*u;pos[i*3+2]=R*s*Math.sin(a);
+   const k=.6+Math.random()*.4,w=Math.random();col[i*3]=k*(w>.8?1:.85);col[i*3+1]=k*.9;col[i*3+2]=k*(w<.25?1:.85);}
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(pos,3));g.setAttribute("color",new THREE.BufferAttribute(col,3));
+ scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:3.2,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.9})));
+ /* dải Ngân Hà mờ */
+ const M=1800,p2=new Float32Array(M*3);for(let i=0;i<M;i++){const a=Math.random()*6.283,R=1700,h=(Math.random()+Math.random()-1)*170;p2[i*3]=R*Math.cos(a);p2[i*3+1]=h+R*Math.sin(a)*.5;p2[i*3+2]=R*Math.sin(a)*.86;}
+ const g2=new THREE.BufferGeometry();g2.setAttribute("position",new THREE.BufferAttribute(p2,3));
+ scene.add(new THREE.Points(g2,new THREE.PointsMaterial({size:2,sizeAttenuation:false,color:0xaab4ff,transparent:true,opacity:.45})));}
+
+{const sky=new THREE.Mesh(new THREE.SphereGeometry(2600,48,32),new THREE.MeshBasicMaterial({color:0x000000,side:THREE.BackSide,depthWrite:false}));sky.rotation.z=.5;scene.add(sky);
+ TL.load("vt_nganha.jpg",t=>{t.colorSpace=THREE.SRGBColorSpace;sky.material.map=t;sky.material.color.set(0x808080);sky.material.needsUpdate=true;},undefined,()=>{});}
+/* ---- bề mặt tự vẽ cho các hành tinh ---- */
+function rng(a){return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+function paint(id){
+  const c=document.createElement("canvas");c.width=1024;c.height=512;const x=c.getContext("2d"),R=rng(id.length*977+id.charCodeAt(0)*31),W=1024,H=512;
+  const blobs=(n,cols,rmin,rmax,al)=>{for(let i=0;i<n;i++){x.globalAlpha=al*(.4+R()*.6);x.fillStyle=cols[Math.floor(R()*cols.length)];const px=R()*W,py=R()*H,rr=rmin+R()*(rmax-rmin);
+    for(const o of [-W,0,W]){x.beginPath();x.ellipse(px+o,py,rr*(1+R()),rr,R()*3,0,7);x.fill();}}x.globalAlpha=1;};
+  const craters=(n)=>{for(let i=0;i<n;i++){const px=R()*W,py=R()*H,rr=2+R()*R()*22;x.globalAlpha=.5;x.fillStyle="rgba(0,0,0,.35)";x.beginPath();x.arc(px,py,rr,0,7);x.fill();
+    x.strokeStyle="rgba(255,255,255,.35)";x.lineWidth=1.5;x.beginPath();x.arc(px-rr*.15,py-rr*.15,rr,0,7);x.stroke();}x.globalAlpha=1;};
+  const bands=(cols,wav)=>{for(let y=0;y<H;y++){const t=y/H,k=(Math.sin(t*wav)+Math.sin(t*wav*2.3+1)*.5+1.5)/3*(cols.length-1),i=Math.floor(k),f=k-i;
+      const a=cols[i],b=cols[Math.min(cols.length-1,i+1)];x.fillStyle=`rgb(${a.map((v,j)=>Math.round(v+(b[j]-v)*f)).join(",")})`;x.fillRect(0,y,W,1);}
+    for(let i=0;i<260;i++){x.globalAlpha=.08+R()*.1;x.fillStyle=R()<.5?"#fff":"#000";const y=R()*H;x.fillRect(R()*W,y,60+R()*260,1+R()*3);}x.globalAlpha=1;};
+  if(id==="sun"){x.fillStyle="#ff9a1f";x.fillRect(0,0,W,H);blobs(1400,["#ffd34d","#ffb52e","#ff7a12","#fff0a0"],3,9,.55);
+    for(let i=0;i<9;i++){const px=R()*W,py=H*(.3+R()*.4),rr=5+R()*11;x.fillStyle="rgba(90,30,0,.75)";x.beginPath();x.ellipse(px,py,rr*1.3,rr,0,0,7);x.fill();x.fillStyle="rgba(30,8,0,.8)";x.beginPath();x.ellipse(px,py,rr*.6,rr*.5,0,0,7);x.fill();}}
+  else if(id==="mercury"){x.fillStyle="#8f8a84";x.fillRect(0,0,W,H);blobs(120,["#a39d95","#77726c","#b5afa6"],10,50,.5);craters(420);}
+  else if(id==="venus"){bands([[214,170,96],[236,204,140],[205,160,90],[240,214,160],[214,174,104]],9);blobs(90,["#f4e0b0","#c89a58"],20,90,.22);}
+  else if(id==="mars"){x.fillStyle="#c2563a";x.fillRect(0,0,W,H);blobs(140,["#a5432b","#d97a52","#8a3a28","#e09a6a"],14,70,.5);blobs(30,["#5a2a20"],20,60,.4);craters(120);
+    x.fillStyle="#fff";x.globalAlpha=.9;x.fillRect(0,0,W,16);x.fillRect(0,H-12,W,12);x.globalAlpha=1;}
+  else if(id==="jupiter"){bands([[201,144,92],[232,206,170],[176,112,70],[240,222,190],[190,130,84],[226,196,156],[168,108,72]],34);
+    x.fillStyle="#c0452a";x.beginPath();x.ellipse(W*.62,H*.63,46,24,0,0,7);x.fill();x.fillStyle="#e07a4a";x.beginPath();x.ellipse(W*.62,H*.63,30,14,0,0,7);x.fill();}
+  else if(id==="saturn"){bands([[226,204,150],[240,224,180],[210,186,130],[236,216,166],[200,176,124]],22);}
+  else if(id==="uranus"){bands([[150,226,230],[170,236,238],[140,216,224]],6);}
+  else if(id==="neptune"){bands([[52,90,214],[70,116,232],[44,76,190],[64,104,224]],10);blobs(14,["#ffffff"],8,40,.35);x.fillStyle="rgba(20,30,110,.7)";x.beginPath();x.ellipse(W*.4,H*.58,34,18,0,0,7);x.fill();}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.anisotropy=4;return t;
+}
+function glowTex(inner,outer){const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d"),g=x.createRadialGradient(128,128,0,128,128,128);
+  g.addColorStop(0,inner);g.addColorStop(.28,inner);g.addColorStop(.5,outer);g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(c);}
+
+/* ---- dựng các thiên thể ---- */
+const sys=new THREE.Group();scene.add(sys);
+const orbits=new THREE.Group();sys.add(orbits);
+const picks=[];
+for(const b of BODIES){
+  const piv=new THREE.Group();b.piv=piv;            /* vị trí trên quỹ đạo */
+  const tilt=new THREE.Group();tilt.rotation.z=THREE.MathUtils.degToRad(b.tilt);piv.add(tilt);b.tiltG=tilt;
+  let mat;
+  if(b.id==="earth")mat=new THREE.MeshPhongMaterial({map:tex("vt_earth_day.jpg"),specularMap:tex("vt_earth_spec.jpg",false),specular:0x445566,shininess:18,emissiveMap:tex("vt_earth_night.jpg"),emissive:0xffcc88,emissiveIntensity:.55});
+  else if(b.id==="moon")mat=new THREE.MeshLambertMaterial({map:tex("vt_moon.jpg")});
+  else if(b.star)mat=new THREE.MeshBasicMaterial({map:paint("sun")});
+  else mat=new THREE.MeshLambertMaterial({map:paint(b.id)});
+  if(b.id!=="earth"&&b.id!=="moon")TL.load("vt_"+b.id+".jpg",t=>{t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.anisotropy=4;mat.map=t;mat.needsUpdate=true;},undefined,()=>{});
+  b.mat=mat;
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(b.r,64,40),mat);tilt.add(mesh);b.mesh=mesh;
+  if(b.id==="earth"){
+    b.clouds=new THREE.Mesh(new THREE.SphereGeometry(b.r*1.012,48,32),new THREE.MeshLambertMaterial({map:tex("vt_earth_clouds.png"),transparent:true,opacity:.85,depthWrite:false}));tilt.add(b.clouds);
+    b.halo=new THREE.Mesh(new THREE.SphereGeometry(b.r*1.07,48,32),new THREE.MeshBasicMaterial({color:0x58a6ff,transparent:true,opacity:.2,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));tilt.add(b.halo);
+  }
+  if(b.star){
+    const g1=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex("rgba(255,220,120,.95)","rgba(255,130,30,.35)"),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));g1.scale.setScalar(b.r*5.2);piv.add(g1);b.glow=g1;
+    /* lưỡi lửa */
+    b.flares=new THREE.Group();tilt.add(b.flares);
+    for(let i=0;i<7;i++){const tor=new THREE.Mesh(new THREE.TorusGeometry(b.r*(.12+Math.random()*.16),b.r*.018,8,40,Math.PI),new THREE.MeshBasicMaterial({color:0xff7a1a,transparent:true,opacity:.85,blending:THREE.AdditiveBlending}));
+      const a=Math.random()*6.283,e=(Math.random()-.5)*1.6;tor.position.setFromSphericalCoords(b.r*.99,Math.PI/2-e,a);tor.lookAt(0,0,0);tor.rotateX(Math.PI/2);tor.rotateY(Math.random()*3);b.flares.add(tor);}
+  }
+  if(b.ring){
+    const c=document.createElement("canvas");c.width=512;c.height=8;const x=c.getContext("2d");
+    for(let i=0;i<512;i++){const t=i/512,gap=(t>.55&&t<.6)||t<.04;x.fillStyle=`rgba(${220-t*40},${200-t*40},${150-t*30},${gap?.05:.35+.5*Math.abs(Math.sin(t*40))})`;x.fillRect(i,0,1,8);}
+    const rt=new THREE.CanvasTexture(c);rt.colorSpace=THREE.SRGBColorSpace;
+    const geo=new THREE.RingGeometry(b.r*1.3,b.r*2.3,96,1),uv=geo.attributes.uv,pp=geo.attributes.position,v=new THREE.Vector3();
+    for(let i=0;i<uv.count;i++){v.fromBufferAttribute(pp,i);uv.setXY(i,(v.length()-b.r*1.3)/(b.r),.5);}
+    b.ringM=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:rt,side:THREE.DoubleSide,transparent:true,depthWrite:false}));b.ringM.rotation.x=Math.PI/2;tilt.add(b.ringM);
+    TL.load("vt_saturn_ring.png",t=>{t.colorSpace=THREE.SRGBColorSpace;b.ringM.material.map=t;b.ringM.material.needsUpdate=true;},undefined,()=>{});
+  }
+  /* vùng bấm rộng hơn cho hành tinh nhỏ */
+  const pk=new THREE.Mesh(new THREE.SphereGeometry(Math.max(b.r*1.15,1.6),12,8),new THREE.MeshBasicMaterial({visible:false}));pk.userData.id=b.id;piv.add(pk);picks.push(pk);
+  b.ang=Math.random()*6.283;b.rot=Math.random()*6;
+  if(b.moon)BY[b.moon].piv.add(piv);else sys.add(piv);
+  if(b.d&&!b.moon){const pts=[];for(let i=0;i<=180;i++){const a=i/180*6.283;pts.push(new THREE.Vector3(Math.cos(a)*b.d,0,Math.sin(a)*b.d));}
+    const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:new THREE.Color(b.c),transparent:true,opacity:.35}));orbits.add(ln);b.orbit=ln;}
+  /* vệt bay trong Ngân Hà */
+  if(!b.moon){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(TRN()*3),3));
+    b.trail=new THREE.Line(g,new THREE.LineBasicMaterial({color:new THREE.Color(b.c),transparent:true,opacity:.85}));b.trail.visible=false;b.trail.frustumCulled=false;scene.add(b.trail);}
+}
+function TRN(){return 260;}
+/* vành đai tiểu hành tinh */
+{const N=900,p=new Float32Array(N*3);for(let i=0;i<N;i++){const a=Math.random()*6.283,R=29.5+Math.random()*3.6;p[i*3]=Math.cos(a)*R;p[i*3+1]=(Math.random()-.5)*.8;p[i*3+2]=Math.sin(a)*R;}
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(p,3));const belt=new THREE.Points(g,new THREE.PointsMaterial({size:1.6,sizeAttenuation:false,color:0xb5a48a}));sys.add(belt);window.__belt=belt;}
+
+/* ================= THỜI GIAN ================= */
+const SPEEDS=[["⏸ Dừng",0],["▶️ Chậm",1.5],["⏩ Vừa",12],["⏭ Nhanh",90]];
+let spI=2,days=0;
+$("b-speed").onclick=()=>{spI=(spI+1)%SPEEDS.length;$("b-speed").textContent=SPEEDS[spI][0];touch();};
+const TRAVEL=new THREE.Vector3(.5,.866,0);   /* hướng Mặt Trời bay trong Ngân Hà: nghiêng 60° so với mặt phẳng quỹ đạo */
+function place(b,t,out){const a=b.ang+(b.P?t/b.P*6.283:0);return out.set(Math.cos(a)*b.d,0,-Math.sin(a)*b.d);}
+
+/* ================= CHẾ ĐỘ ================= */
+let view="nghieng",sel=null,sub=null,layerI=-1,lastAct=performance.now();
+const touch=()=>{lastAct=performance.now();};
+const fly={on:false,t:0,fromP:new THREE.Vector3(),toP:new THREE.Vector3(),fromT:new THREE.Vector3(),toT:new THREE.Vector3()};
+const prevTarget=new THREE.Vector3(),tmp=new THREE.Vector3(),tmp2=new THREE.Vector3();
+function wpos(b,out){return b.piv.getWorldPosition(out);}
+function flyTo(pos,target){fly.fromP.copy(camera.position);fly.fromT.copy(ctl.target);fly.toP.copy(pos);fly.toT.copy(target);fly.t=0;fly.on=true;}
+function setView(v){
+  view=v;sel=null;closeCard();endSub();
+  document.querySelectorAll("#views .btn").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));
+  document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));
+  const gal=v==="thienha";orbits.visible=!gal;for(const b of BODIES)if(b.trail)b.trail.visible=gal;
+  ctl.enabled=v!=="pov"&&v!=="tau";ctl.minDistance=1.2;
+  $("ship").hidden=v!=="tau";document.body.classList.toggle("tau",v==="tau");resize();
+  if(v==="tau")shipStart();
+  if(v==="nghieng"){flyTo(new THREE.Vector3(0,55,105),new THREE.Vector3());hint("👆 Chạm vào một hành tinh để bay tới · kéo để xoay · chụm 2 ngón để phóng to");}
+  if(v==="tren"){flyTo(new THREE.Vector3(0,150,.1),new THREE.Vector3());hint("Nhìn từ trên xuống: hành tinh ở gần Mặt Trời chạy nhanh hơn hành tinh ở xa");say("Nhìn từ trên xuống. Hành tinh ở gần Mặt Trời chạy nhanh hơn hành tinh ở xa.");}
+  if(v==="pov"){hint("Con đang đứng trên Trái Đất nhìn về phía Mặt Trời");
+    info("🌍 Đứng ở Trái Đất","Earth view","Từ Trái Đất, ta thấy Mặt Trời và các hành tinh trôi qua trên nền trời sao. Trái Đất vừa tự quay vừa bay quanh Mặt Trời, nên bầu trời thay đổi theo từng ngày, từng mùa.");}
+  if(v==="thienha"){flyTo(new THREE.Vector3(-70,-5,150),new THREE.Vector3(-22,-38,0));hint("Mặt Trời kéo cả gia đình hành tinh lao đi trong dải Ngân Hà");
+    if(spI<2){spI=2;$("b-speed").textContent=SPEEDS[spI][0];}
+    info("🌌 Bay trong Ngân Hà","Milky Way","Hệ Mặt Trời không đứng yên! Mặt Trời kéo tất cả hành tinh lao đi với tốc độ 828.000 km mỗi giờ quanh tâm dải Ngân Hà. Vì thế đường bay của mỗi hành tinh là một vòng xoắn như lò xo. Đi hết một vòng Ngân Hà mất 230 triệu năm.");}
+}
+document.querySelectorAll("#views .btn").forEach(b=>b.onclick=()=>{touch();setView(b.dataset.v);});
+
+function select(id){
+  touch();if(view==="tau"){shipGo(id);return;}if(view==="pov"||view==="thienha")setView("nghieng");
+  endSub();sel=BY[id];
+  document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.id===id));
+  const p=wpos(sel,tmp).clone();let dir=camera.position.clone().sub(p).setY(0).normalize();if(dir.lengthSq()<.1)dir.set(0,0,1);
+  if(!sel.star){ /* tới từ phía có nắng, chếch một chút để thấy cả ngày lẫn đêm */
+    const sunw=p.clone().negate().setY(0).normalize(),side=new THREE.Vector3(-sunw.z,0,sunw.x);dir=sunw.multiplyScalar(.8).addScaledVector(side,.6).normalize();}
+  const dist=sel.r*(sel.ring?5.4:3.6)+1.2;
+  flyTo(p.clone().add(dir.multiplyScalar(dist)).add(new THREE.Vector3(0,dist*.28,0)),p);
+  prevTarget.copy(p);ctl.minDistance=sel.r*1.15;
+  showBody();$("hint").hidden=true;
+  sayEn(sel.en);setTimeout(()=>say(sel.vi+". "+sel.say),900);
+}
+/* ---- thẻ thông tin ---- */
+const card=$("card");
+function closeCard(){card.hidden=true;card.textContent="";}
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;}
+function head(vi,en){const h=el("h2",null,vi);if(en){const s=el("small",null,"🔊 "+en);s.onclick=()=>sayEn(en);h.appendChild(s);}return h;}
+function xbtn(fn){const b=el("button",null,"✕");b.id="x";b.setAttribute("aria-label","Đóng");b.onclick=fn;return b;}
+function info(vi,en,text){card.textContent="";card.append(xbtn(()=>setView("nghieng")),head(vi,en),el("p",null,text));card.hidden=false;say(text);}
+function showBody(){
+  const b=sel;card.textContent="";
+  card.append(xbtn(()=>setView("nghieng")),head(b.vi,b.en),el("p",null,b.say));
+  const f=el("div","facts");for(const [k,v] of b.facts){const d=el("div",null,k);const s=el("b",null,v);d.appendChild(s);f.appendChild(d);}card.appendChild(f);
+  const a=el("div","acts");
+  const mk=(t,fn)=>{const x=el("button","btn",t);x.onclick=()=>{touch();fn();};a.appendChild(x);};
+  mk("✂️ Cắt xem bên trong",()=>startCut("layers"));
+  mk(b.star?"🔥 Xem bề mặt sao":"🔍 Xem bề mặt",startSurf);
+  if(b.atmo)mk("🌫️ Khí quyển",()=>startCut("atmo"));
+  card.appendChild(a);card.hidden=false;
+}
+function hint(t){$("hint").textContent=t;$("hint").hidden=false;}
+
+/* ---- xem bề mặt ---- */
+function startSurf(){
+  endSub();sub="surf";const b=sel,p=wpos(b,tmp).clone(),dir=camera.position.clone().sub(p).normalize();
+  flyTo(p.clone().add(dir.multiplyScalar(b.r*1.75)),p);
+  card.textContent="";card.append(xbtn(()=>{endSub();showBody();select(b.id);}),head((b.star?"🔥 Bề mặt ":"🔍 Bề mặt ")+b.vi,b.en),el("p",null,b.surf));
+  if(b.id==="earth"){const a=el("div","acts"),x=el("button","btn","🇻🇳 Tìm Việt Nam");x.onclick=()=>{touch();findVN();};a.appendChild(x);card.appendChild(a);}
+  hint("Kéo để xoay · chụm 2 ngón để phóng to sát bề mặt");say(b.surf);
+}
+function findVN(){ /* xoay quả đất để Việt Nam (16°B, 108°Đ) hướng về camera */
+  const b=BY.earth,lat=16*Math.PI/180,lon=108*Math.PI/180;
+  const phi=lon+Math.PI;   /* ảnh bản đồ bắt đầu từ kinh độ −180° */
+  const local=new THREE.Vector3(-Math.cos(lat)*Math.cos(phi),Math.sin(lat),Math.cos(lat)*Math.sin(phi));
+  const w=b.mesh.localToWorld(local.clone().multiplyScalar(b.r)),c=wpos(b,tmp).clone(),dir=w.sub(c).normalize();
+  flyTo(c.clone().add(dir.multiplyScalar(b.r*3.3)),c);spHold=true;
+  /* ghim đỏ đánh dấu Việt Nam, mây mờ bớt cho dễ thấy đất liền */
+  if(!b.pin){b.pin=new THREE.Mesh(new THREE.RingGeometry(b.r*.035,b.r*.055,32),new THREE.MeshBasicMaterial({color:0xff3344,side:THREE.DoubleSide,depthTest:false,transparent:true}));
+    b.pin.position.copy(local).multiplyScalar(b.r*1.02);b.pin.lookAt(local.clone().multiplyScalar(b.r*3));b.pin.renderOrder=5;b.mesh.add(b.pin);
+    b.pinTag=el("div","tag","🇻🇳 Việt Nam");tags.appendChild(b.pinTag);}
+  b.pin.visible=true;b.clouds.material.opacity=.3;
+  say("Việt Nam đây rồi! Nước mình hình chữ S, nằm cạnh Biển Đông.");
+}
+let spHold=false;
+
+/* ---- cắt xem bên trong / khí quyển ---- */
+const cutG=new THREE.Group();scene.add(cutG);cutG.visible=false;let cutL=[];
+function startCut(kind){
+  endSub();sub=kind;const b=sel,layers=kind==="atmo"?b.atmo:b.layers,S=b.r;
+  cutG.clear();cutL=[];
+  /* nửa quả cầu còn lại (mặt cắt quay về phía người xem) */
+  const half=new THREE.Mesh(new THREE.SphereGeometry(S,64,40,Math.PI,Math.PI),b.mat.clone());half.material.side=THREE.DoubleSide;cutG.add(half);
+  if(kind==="layers"){
+    layers.forEach((l,i)=>{
+      const m=new THREE.Mesh(new THREE.CircleGeometry(S*l.r,72),new THREE.MeshBasicMaterial({color:new THREE.Color(l.c),side:THREE.DoubleSide}));m.position.z=.002*S*(i+1);cutG.add(m);
+      const inner=layers[i+1]?layers[i+1].r:0,mid=(l.r+inner)/2,a=(-.25+i*.42);
+      cutL.push({m,base:new THREE.Color(l.c),anchor:new THREE.Vector3(Math.cos(a)*mid*S,Math.sin(a)*mid*S,.02*S),l});
+    });
+    /* lõi nổi khối cho có chiều sâu */
+    const last=layers[layers.length-1],core=new THREE.Mesh(new THREE.SphereGeometry(S*last.r*.98,32,20),new THREE.MeshBasicMaterial({color:new THREE.Color(last.c)}));cutG.add(core);
+    if(b.star){const g=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex("rgba(255,250,200,.9)","rgba(255,200,80,.3)"),blending:THREE.AdditiveBlending,depthWrite:false}));g.scale.setScalar(S*last.r*3.4);g.position.z=S*.05;cutG.add(g);}
+  }else{
+    /* Trái Đất đặc + các tầng khí quyển (vẽ dày hơn thật rất nhiều để dễ nhìn) */
+    const face=new THREE.Mesh(new THREE.CircleGeometry(S,72),new THREE.MeshBasicMaterial({color:0x24406a,side:THREE.DoubleSide}));face.position.z=.002*S;cutG.add(face);
+    let prev=1;
+    layers.forEach((l,i)=>{
+      const ring=new THREE.Mesh(new THREE.RingGeometry(S*prev,S*l.r,96,1),new THREE.MeshBasicMaterial({color:new THREE.Color(l.c),side:THREE.DoubleSide,transparent:true,opacity:.82}));ring.position.z=.003*S;cutG.add(ring);
+      const shell=new THREE.Mesh(new THREE.SphereGeometry(S*l.r,48,32,Math.PI,Math.PI),new THREE.MeshBasicMaterial({color:new THREE.Color(l.c),transparent:true,opacity:.13,side:THREE.DoubleSide,depthWrite:false}));cutG.add(shell);
+      const mid=(prev+l.r)/2,a=.95-i*.34;
+      cutL.push({m:ring,base:new THREE.Color(l.c),anchor:new THREE.Vector3(Math.cos(a)*mid*S,Math.sin(a)*mid*S,.02*S),l,shell});prev=l.r;
+    });
+  }
+  /* quay mặt cắt về phía camera, chếch nhẹ để thấy cả khối */
+  const p=wpos(b,tmp).clone();cutG.position.copy(p);
+  const dir=camera.position.clone().sub(p).setY(0).normalize();cutG.rotation.set(0,Math.atan2(dir.x,dir.z)-.35,0);
+  const out=kind==="atmo"?layers[layers.length-1].r:1,dist=S*out*(innerWidth<innerHeight?4.2:3.1)+.6;
+  flyTo(p.clone().add(dir.multiplyScalar(dist)).add(new THREE.Vector3(0,dist*.18,0)),p);
+  b.piv.visible=false;cutG.visible=true;layerI=-1;
+  card.textContent="";
+  card.append(xbtn(()=>{endSub();showBody();}),head(kind==="atmo"?"🌫️ Khí quyển Trái Đất":"✂️ Bên trong "+b.vi,kind==="atmo"?"atmosphere":"inside "+b.en),
+    el("p",null,kind==="atmo"?"Khí quyển là lớp không khí bọc quanh Trái Đất như một chiếc chăn, gồm 5 tầng. Chạm vào từng tầng để nghe nhé!":"Chạm vào từng lớp để nghe giải thích nhé!"));
+  layers.forEach((l,i)=>{const x=el("button","lay");const dot=el("i");dot.style.background=l.c;const t=el("div");t.append(el("b",null,l.vi),el("span",null,l.en));x.append(dot,t);x.onclick=()=>{touch();pickLayer(i);};card.appendChild(x);});
+  const note=el("p");note.id="lay-t";note.style.cssText="font-size:14.5px;color:#fff;min-height:3em";card.appendChild(note);
+  hint("Kéo để xoay quả cầu đã cắt");
+  say(kind==="atmo"?"Khí quyển là lớp không khí bọc quanh Trái Đất như một chiếc chăn, gồm năm tầng. Chạm vào từng tầng để nghe nhé!":"Đây là bên trong "+b.vi+". Chạm vào từng lớp để nghe giải thích nhé!");
+}
+function pickLayer(i){
+  layerI=i;const l=cutL[i].l;
+  card.querySelectorAll(".lay").forEach((x,k)=>x.classList.toggle("on",k===i));
+  const n=document.getElementById("lay-t");if(n)n.textContent=l.t;
+  sayEn(l.en);setTimeout(()=>say(l.vi+". "+l.t.replace(/[\u{1F300}-\u{1FAFF}☀-➿️]/gu,"")),1000);
+}
+function endSub(){
+  if(sub==="layers"||sub==="atmo"){cutG.visible=false;cutG.clear();cutL=[];if(sel)sel.piv.visible=true;}
+  sub=null;layerI=-1;spHold=false;
+  const e=BY.earth;if(e.pin){e.pin.visible=false;e.pinTag.hidden=true;e.clouds.material.opacity=.85;}
+}
+
+/* ================= LÁI TÀU VŨ TRỤ (góc nhìn phi hành gia) ================= */
+const ship={pos:new THREE.Vector3(),yaw:0,pitch:0,spd:0,thr:false,warp:false,dest:null,arrived:false,last:new THREE.Vector3(),streak:0};
+const REAL=[[0,0],[10,58],[14,108],[19,150],[25,228],[37,778],[49,1430],[60,2870],[69,4500],[200,15000]];
+function realR(r){for(let i=1;i<REAL.length;i++)if(r<=REAL[i][0]){const a=REAL[i-1],b=REAL[i];return a[1]+(b[1]-a[1])*(r-a[0])/(b[0]-a[0]);}return 15000;}
+const TRIP={sun:"Tàu thăm dò bay tới gần Mặt Trời mất khoảng 3 tháng.",mercury:"Tàu thật phải bay vòng vèo khoảng 7 năm mới tới được Sao Thủy.",venus:"Tàu thật bay tới Sao Kim mất khoảng 4 tháng.",earth:"Chào mừng về nhà!",moon:"Các phi hành gia bay tới Mặt Trăng mất 3 ngày.",mars:"Tàu thật bay tới Sao Hỏa mất khoảng 7 tháng.",jupiter:"Tàu thật bay tới Sao Mộc mất khoảng 5 năm.",saturn:"Tàu thật bay tới Sao Thổ mất khoảng 7 năm.",uranus:"Tàu thật bay tới Sao Thiên Vương mất khoảng 9 năm.",neptune:"Tàu thật bay tới Sao Hải Vương mất khoảng 12 năm."};
+function shipLook(target){const m=new THREE.Matrix4().lookAt(ship.pos,target,camera.up),q=new THREE.Quaternion().setFromRotationMatrix(m);return q;}
+function shipStart(){
+  const e=BY.earth;wpos(e,tmp);const out=tmp.clone().setY(0).normalize();
+  ship.pos.copy(tmp).addScaledVector(out,5).add(new THREE.Vector3(0,1.2,0));
+  const eu=new THREE.Euler().setFromQuaternion(shipLook(tmp),"YXZ");ship.yaw=eu.y;ship.pitch=eu.x;
+  fly.on=false;ship.dest=null;ship.arrived=false;ship.spd=0;ship.warp=false;$("s-warp").classList.remove("on");
+  $("s-dest").textContent="👨‍🚀 Chọn nơi muốn tới ở hàng dưới";$("s-dist").textContent="Kéo màn hình để nhìn quanh · giữ 🔥 Ga để tự lái";
+  $("s-note").textContent="Cả hệ Mặt Trời đang lao đi 230 km mỗi giây quanh Ngân Hà";
+  say("Chào chỉ huy! Con đang ngồi trong buồng lái tàu vũ trụ, ngay cạnh Trái Đất. Chọn một hành tinh ở hàng dưới, tàu sẽ đưa con tới đó.");
+}
+function shipGo(id){
+  const b=BY[id];ship.dest=b;ship.arrived=false;closeCard();wpos(b,ship.last);
+  document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.id===id));
+  $("s-dest").textContent="🎯 Đang tới: "+b.vi;sayEn(b.en);
+  const far=ship.pos.distanceTo(ship.last)>18;
+  setTimeout(()=>say(far?"Đường tới "+b.vi+" rất xa. Bật siêu tốc!":"Lên đường tới "+b.vi+"!"),800);
+}
+function shipArrive(){
+  const b=ship.dest;ship.arrived=true;ship.streak=0;
+  $("s-dest").textContent="✅ Đã tới: "+b.vi;$("s-dist").textContent="Tàu đang bay quanh "+b.vi;$("s-note").textContent=TRIP[b.id];
+  card.textContent="";{const im=el("img");im.src="vt_phihanhgia.webp";im.alt="";im.style.cssText="height:92px;width:auto;align-self:center";im.onerror=()=>im.remove();card.append(im);}
+  card.append(xbtn(closeCard),head("Đã tới "+b.vi+"!",b.en),el("p",null,b.say),el("p",null,"🚀 "+TRIP[b.id]));
+  const a=el("div","acts"),x=el("button","btn","🛬 Xuống khám phá "+b.vi);x.onclick=()=>{const id=b.id;setView("nghieng");select(id);};a.appendChild(x);card.appendChild(a);card.hidden=false;
+  say("Đã tới "+b.vi+"! "+TRIP[b.id]+" "+b.say);
+}
+function shipTick(dt,now){
+  const slowT=.08;   /* trong lúc lái, các hành tinh chạy chậm lại cho dễ đuổi */
+  let moving=0;
+  if(ship.dest){
+    const b=ship.dest;wpos(b,tmp);
+    if(ship.arrived){ship.pos.add(tmp2.copy(tmp).sub(ship.last));}          /* đã tới: trôi theo hành tinh */
+    ship.last.copy(tmp);
+    const stop=b.r*(b.ring?5:3.6)+1.4,to=tmp2.copy(tmp).sub(ship.pos),d=to.length();
+    /* tự quay mũi tàu về đích */
+    const q=shipLook(tmp);camera.quaternion.slerp(q,ship.arrived?.03:.07);
+    const eu=new THREE.Euler().setFromQuaternion(camera.quaternion,"YXZ");ship.yaw=eu.y;ship.pitch=eu.x;
+    if(!ship.arrived){
+      const rem=d-stop,warp=rem>9;                                           /* xa thì tự bật siêu tốc */
+      const v=clamp(rem*.8,1.2,warp?38:9);moving=v;
+      ship.pos.addScaledVector(to.normalize(),Math.min(v*dt,Math.max(0,rem)));
+      ship.streak+=((warp?1:0)-ship.streak)*.08;$("s-warp").classList.toggle("on",warp);
+      /* quãng đường thật (triệu km) */
+      const rs=Math.hypot(ship.pos.x,ship.pos.z),rt=Math.hypot(tmp.x,tmp.z);
+      let km=b.moon&&rem<8?rem*.15:Math.hypot(realR(rs)*ship.pos.x/(rs||1)-realR(rt)*tmp.x/(rt||1),realR(rs)*ship.pos.z/(rs||1)-realR(rt)*tmp.z/(rt||1));
+      $("s-dist").textContent="Còn "+(km>=10?Math.round(km).toLocaleString("vi-VN"):km.toFixed(1).replace(".",","))+" triệu km · "+(warp?"⚡ SIÊU TỐC":"tốc độ thường");
+      if(rem<=.06)shipArrive();
+    }
+  }else{
+    /* tự lái: giữ Ga để bay thẳng theo hướng đang nhìn */
+    const want=ship.thr?(ship.warp?70:12):0;ship.spd+=(want-ship.spd)*.06;moving=ship.spd;
+    camera.rotation.set(ship.pitch,ship.yaw,0,"YXZ");camera.getWorldDirection(tmp);ship.pos.addScaledVector(tmp,ship.spd*dt);
+    ship.streak+=((ship.thr&&ship.warp?1:0)-ship.streak)*.08;
+    if(ship.pos.length()>190)ship.pos.setLength(190);
+    $("s-dist").textContent=ship.spd>.5?"Đang bay · "+(ship.warp?"⚡ SIÊU TỐC":"tốc độ thường")+" · cách Mặt Trời "+Math.round(realR(Math.hypot(ship.pos.x,ship.pos.z))).toLocaleString("vi-VN")+" triệu km":"Kéo màn hình để nhìn quanh · giữ 🔥 Ga để tự lái";
+  }
+  camera.position.copy(ship.pos);
+  /* rung nhẹ khi tàu chạy + mở rộng góc nhìn khi siêu tốc */
+  camera.position.x+=Math.sin(now/37)*.004*Math.min(8,moving);camera.position.y+=Math.cos(now/29)*.004*Math.min(8,moving);
+  const fov=(innerWidth<innerHeight?72:62)+ship.streak*26;if(Math.abs(camera.fov-fov)>.1){camera.fov=fov;camera.updateProjectionMatrix();}
+  drawWarp(now);
+  return slowT;
+}
+const wcv=$("warp"),wx=wcv.getContext("2d");let wst=null;
+function drawWarp(now){
+  const w=innerWidth,h=innerHeight;if(wcv.width!==w||wcv.height!==h){wcv.width=w;wcv.height=h;}
+  wx.clearRect(0,0,w,h);const k=ship.streak;if(k<.03)return;
+  if(!wst){wst=[];for(let i=0;i<110;i++)wst.push({a:Math.random()*6.283,r:Math.random(),s:.4+Math.random()});}
+  wx.lineCap="round";
+  for(const p of wst){p.r+=.012*p.s*(1+k*3);if(p.r>1){p.r=.05;p.a=Math.random()*6.283;}
+    const R=Math.hypot(w,h)/2,r1=p.r*R,r2=r1+R*.16*k*p.s*p.r,cx=w/2,cy=h/2;
+    wx.strokeStyle="rgba(190,225,255,"+(.75*k*p.r)+")";wx.lineWidth=1+2*p.r;
+    wx.beginPath();wx.moveTo(cx+Math.cos(p.a)*r1,cy+Math.sin(p.a)*r1);wx.lineTo(cx+Math.cos(p.a)*r2,cy+Math.sin(p.a)*r2);wx.stroke();}
+}
+{const t=$("s-thr");const on=e=>{e.preventDefault();ship.thr=true;t.classList.add("on");if(ship.dest){ship.dest=null;ship.arrived=false;closeCard();$("s-dest").textContent="👨‍🚀 Con đang tự lái";document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));}touch();};
+ const offT=()=>{ship.thr=false;t.classList.remove("on");};
+ t.addEventListener("pointerdown",on);t.addEventListener("pointerup",offT);t.addEventListener("pointerleave",offT);t.addEventListener("pointercancel",offT);
+ $("s-warp").onclick=()=>{if(ship.dest&&!ship.arrived)return;ship.warp=!ship.warp;$("s-warp").classList.toggle("on",ship.warp);touch();say(ship.warp?"Bật siêu tốc!":"Tắt siêu tốc.");};}
+canvas.addEventListener("pointermove",e=>{
+  if(view!=="tau"||!down||ship.dest&&!ship.arrived)return;
+  if(ship.arrived){ship.dest=null;ship.arrived=false;}
+  ship.yaw-=e.movementX*.004;ship.pitch=clamp(ship.pitch-e.movementY*.004,-1.3,1.3);touch();
+});
+
+/* ================= CHẠM ================= */
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null;
+canvas.addEventListener("pointerdown",e=>{down={x:e.clientX,y:e.clientY,t:performance.now()};touch();if(window.GIONG&&GIONG.unlock)GIONG.unlock();});
+canvas.addEventListener("pointerup",e=>{
+  if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y);const d=down;down=null;
+  if(moved>8||performance.now()-d.t>600)return;
+  ptr.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ptr,camera);
+  if(sub==="layers"||sub==="atmo"){const hit=ray.intersectObjects(cutL.map(c=>c.m))[0];if(hit){pickLayer(cutL.findIndex(c=>c.m===hit.object));}return;}
+  const hit=ray.intersectObjects(picks)[0];if(hit)select(hit.object.userData.id);
+});
+/* thanh chọn nhanh */
+for(const b of BODIES){const c=el("button","chip");c.dataset.id=b.id;const i=el("i");i.style.background=`radial-gradient(circle at 35% 30%,#fff8,${b.c} 45%,#000 130%)`;c.append(i,document.createTextNode(b.vi));c.onclick=()=>select(b.id);$("chips").appendChild(c);}
+/* nhãn tên */
+const tags=$("tags"),TG={};for(const b of BODIES){const t=el("div","tag",b.vi);tags.appendChild(t);TG[b.id]=t;}
+const LT=[];for(let i=0;i<6;i++){const t=el("div","tag l");t.hidden=true;tags.appendChild(t);LT.push(t);}
+
+/* ================= VÒNG LẶP ================= */
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?62:50;camera.updateProjectionMatrix();}
+addEventListener("resize",resize);resize();
+const v3=new THREE.Vector3(),clock=new THREE.Clock();let sunOff=0;
+function project(p,tag){
+  v3.copy(p).project(camera);const ok=v3.z<1&&v3.z>-1&&Math.abs(v3.x)<1.1&&Math.abs(v3.y)<1.1;
+  tag.hidden=!ok;if(ok){tag.style.left=((v3.x+1)/2*innerWidth)+"px";tag.style.top=((1-v3.y)/2*innerHeight)+"px";}
+}
+function frame(){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,clock.getDelta()),now=performance.now();
+  const slow=view==="tau"?.08:(sel&&!fly.on)?(sub||spHold?.02:.12):1;      /* đang ngắm một hành tinh / đang lái tàu thì thời gian chậm lại */
+  const sp=SPEEDS[spI][1]*(view==="thienha"?1:slow);
+  days+=sp*dt;
+  for(const b of BODIES){
+    if(b.d){place(b,days,v3);b.piv.position.copy(v3);}
+    const sdt=(view==="thienha"||!sel)?sp*dt:SPEEDS[spI][1]*dt*(sub||spHold?.004:.03);
+    if(b.spin&&!(spHold&&b===sel))b.rot+=sdt/b.spin*6.283*(Math.abs(b.spin)<2?.12:1);
+    b.mesh.rotation.y=b.rot;if(b.clouds)b.clouds.rotation.y=b.rot*1.08+now/90000;if(b.flares)b.flares.rotation.y=b.rot;
+  }
+  /* mặt Mặt Trời sôi */
+  sunOff+=dt*.006;BY.sun.mat.map.offset.x=sunOff;BY.sun.glow.material.rotation+=dt*.03;BY.sun.glow.scale.setScalar(BY.sun.r*(5.2+Math.sin(now/600)*.18));
+  if(window.__belt)window.__belt.rotation.y-=sp*dt/1500*6.283;
+  /* bay trong Ngân Hà: vệt xoắn phía sau mỗi thiên thể */
+  if(view==="thienha"){
+    const N=TRN(),stepT=5,stepD=.62;
+    for(const b of BODIES){if(!b.trail)continue;const a=b.trail.geometry.attributes.position;
+      for(let k=0;k<N;k++){if(b.d)place(b,days-k*stepT,v3);else v3.set(0,0,0);a.setXYZ(k,v3.x-TRAVEL.x*k*stepD,v3.y-TRAVEL.y*k*stepD,v3.z-TRAVEL.z*k*stepD);}
+      a.needsUpdate=true;}
+  }
+  sys.updateMatrixWorld(true);
+  /* camera */
+  if(fly.on){
+    fly.t=Math.min(1,fly.t+dt/1.25);const k=fly.t<.5?4*fly.t*fly.t*fly.t:1-Math.pow(-2*fly.t+2,3)/2;
+    if(sel){wpos(sel,tmp);tmp2.copy(tmp).sub(prevTarget);fly.toP.add(tmp2);fly.toT.copy(tmp);prevTarget.copy(tmp);}
+    camera.position.lerpVectors(fly.fromP,fly.toP,k);ctl.target.lerpVectors(fly.fromT,fly.toT,k);
+    if(fly.t>=1)fly.on=false;
+  }else if(sel){ /* bám theo hành tinh đang chọn */
+    wpos(sel,tmp);tmp2.copy(tmp).sub(prevTarget);camera.position.add(tmp2);ctl.target.copy(tmp);prevTarget.copy(tmp);
+  }
+  if(cutG.visible&&sel){cutG.position.copy(wpos(sel,tmp));}
+  if(view==="pov"){
+    const e=BY.earth;wpos(e,tmp);const toSun=tmp2.copy(tmp).negate().normalize();
+    camera.position.copy(tmp).addScaledVector(toSun,-e.r*2.6).add(v3.set(0,e.r*1.25,0));
+    ctl.target.set(0,0,0);camera.lookAt(tmp.x*.25,0,tmp.z*.25);
+  }else if(view==="tau")shipTick(dt,now);
+  else ctl.update();
+  /* lớp đang chọn nhấp nháy */
+  cutL.forEach((c,i)=>{const on=i===layerI,p=on?.55+.45*Math.sin(now/160):0;c.m.material.color.copy(c.base).lerp(WHITE,p*.45);if(c.shell)c.shell.material.opacity=on?.3:.13;});
+  { /* thẻ đang mở: đẩy hành tinh sang phần màn hình còn trống (dọc: lên trên · ngang: sang trái) */
+    const w=innerWidth,h=innerHeight,open=!card.hidden,pt=w<h||w<=700;
+    const tx=open&&!pt&&view!=="tau"?.15:0,ty=open&&pt&&view!=="tau"?.2:0;off.x+=(tx-off.x)*.08;off.y+=(ty-off.y)*.08;
+    if(Math.abs(off.x)>.002||Math.abs(off.y)>.002)camera.setViewOffset(w,h,off.x*w,off.y*h,w,h);else if(camera.view)camera.clearViewOffset();
+  }
+  renderer.render(scene,camera);
+  /* nhãn */
+  const far=camera.position.distanceTo(ctl.target);
+  for(const b of BODIES){const t=TG[b.id];
+    if(sub||(sel&&sel!==b&&far<sel.r*8)||(b.moon&&far>60)||(sel===b)){t.hidden=true;continue;}
+    wpos(b,tmp);tmp.y+=b.r*1.15;project(tmp,t);}
+  {const e=BY.earth;if(e.pin&&e.pin.visible){e.pin.getWorldPosition(tmp);project(tmp,e.pinTag);e.pin.scale.setScalar(1+.25*Math.sin(now/200));}}
+  LT.forEach((t,i)=>{const c=cutL[i];if(!c||!cutG.visible){t.hidden=true;return;}
+    tmp.copy(c.anchor);cutG.localToWorld(tmp);project(tmp,t);if(t.textContent!==c.l.vi)t.textContent=c.l.vi;t.style.borderColor=i===layerI?"#ffcf4a":"";});
+  const yr=Math.floor(days/365.25),dd=Math.floor(days%365.25);$("date").textContent="Đã trôi qua: "+(yr?yr+" năm ":"")+dd+" ngày";
+}
+const WHITE=new THREE.Color(0xffffff),off={x:0,y:0};
+THREE.DefaultLoadingManager.onLoad=()=>{$("load").hidden=true;};
+setTimeout(()=>{$("load").hidden=true;},3500);
+GioiHan.init({isPlaying:()=>performance.now()-lastAct<30000});
+frame();
+setTimeout(()=>{if(!sel&&view==="nghieng")say("Chào mừng nhà du hành! Đây là hệ Mặt Trời. Chạm vào một hành tinh để bay tới nhé!");},1200);
+window.VT={ship,shipGo,camera,ctl,THREE,findVN,get fly(){return fly;},select,setView,startCut,startSurf,pickLayer,BODIES,get state(){return {view,sel:sel&&sel.id,sub,layerI,days};}};
+</script>
+</body>
+</html>
