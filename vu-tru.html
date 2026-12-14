@@ -66,6 +66,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 #dash #s-warp{border-color:#8fd3ff;background:#10283a}#dash #s-warp.on{background:#8fd3ff;color:#062030}
 @media (max-width:700px){#dash{flex-wrap:wrap}#dash .hud{flex-basis:100%}#dash .hud span{white-space:normal}#dash button{flex:1;min-height:52px}}
 body.tau #hint{display:none!important}
+body.cam #chips{padding-left:150px}
+@media (max-width:700px),(orientation:portrait){body.cam #chips{padding-left:10px}}
 body.tau #card{top:64px;bottom:auto;max-height:38vh}
 @media (min-width:701px) and (orientation:landscape){body.tau #card{right:26px;top:70px}}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:#03030c;z-index:20;font-family:var(--display);font-size:26px;color:var(--gold);text-align:center;padding:20px}
@@ -96,6 +98,7 @@ body.tau #card{top:64px;bottom:auto;max-height:38vh}
   <span id="date"></span>
   <button class="btn" id="b-speed">⏩ Vừa</button>
   <button class="btn" id="b-voice">🔊</button>
+  <button class="btn" id="b-cam" aria-label="Bật tắt camera">📷</button>
   <div id="views">
     <button class="btn" data-v="nghieng" aria-pressed="true">🔭 Toàn cảnh</button>
     <button class="btn" data-v="tren">⬇️ Từ trên</button>
@@ -121,6 +124,8 @@ body.tau #card{top:64px;bottom:auto;max-height:38vh}
 <div id="chips"></div>
 <div id="tags"></div>
 
+<script src="tay.js"></script>
+<script src="tay3d.js"></script>
 <script src="giong.js?v=3"></script>
 <script src="gioihan.js"></script>
 <script type="module">
@@ -185,6 +190,9 @@ const BODIES=[
   layers:[L("Khí quyển","atmosphere",1,"#3f66e0","Khí hi-đrô, hê-li và mê-tan tạo màu xanh thẫm."),L("Lớp băng","icy mantle",.8,"#2a8ad8","Nước, a-mô-ni-ắc và mê-tan đặc sệt."),L("Lõi đá","rocky core",.25,"#b98a5a","Lõi đá to cỡ Trái Đất.")]}
 ];
 const BY={};for(const b of BODIES)BY[b.id]=b;
+/* quỹ đạo thật không cùng mặt phẳng: độ nghiêng so với quỹ đạo Trái Đất (đã nhân 2 cho dễ thấy) */
+const INC={mercury:7,venus:3.4,mars:1.9,jupiter:1.3,saturn:2.5,uranus:.8,neptune:1.8,moon:5.1};
+for(const b of BODIES){const i=(INC[b.id]||0)*2;b.incE=new THREE.Euler(THREE.MathUtils.degToRad(i),b.id.length*1.7,0,"YXZ");}
 
 /* ================= GIỌNG ================= */
 let voice=true;try{voice=localStorage.getItem("vt_voice")!=="0";}catch(e){}
@@ -288,9 +296,11 @@ for(const b of BODIES){
   /* vùng bấm rộng hơn cho hành tinh nhỏ */
   const pk=new THREE.Mesh(new THREE.SphereGeometry(Math.max(b.r*1.15,1.6),12,8),new THREE.MeshBasicMaterial({visible:false}));pk.userData.id=b.id;piv.add(pk);picks.push(pk);
   b.ang=Math.random()*6.283;b.rot=Math.random()*6;
-  if(b.moon)BY[b.moon].piv.add(piv);else sys.add(piv);
+  const incG=new THREE.Group();incG.rotation.copy(b.incE);incG.add(piv);b.incG=incG;
+  if(b.moon)BY[b.moon].piv.add(incG);else sys.add(incG);
   if(b.d&&!b.moon){const pts=[];for(let i=0;i<=180;i++){const a=i/180*6.283;pts.push(new THREE.Vector3(Math.cos(a)*b.d,0,Math.sin(a)*b.d));}
-    const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:new THREE.Color(b.c),transparent:true,opacity:.35}));orbits.add(ln);b.orbit=ln;}
+    const og=new THREE.Group();og.rotation.copy(b.incE);
+    const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:new THREE.Color(b.c),transparent:true,opacity:.35}));og.add(ln);orbits.add(og);b.orbit=ln;}
   /* vệt bay trong Ngân Hà */
   if(!b.moon){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(TRN()*3),3));
     b.trail=new THREE.Line(g,new THREE.LineBasicMaterial({color:new THREE.Color(b.c),transparent:true,opacity:.85}));b.trail.visible=false;b.trail.frustumCulled=false;scene.add(b.trail);}
@@ -322,13 +332,13 @@ function setView(v){
   ctl.enabled=v!=="pov"&&v!=="tau";ctl.minDistance=1.2;
   $("ship").hidden=v!=="tau";document.body.classList.toggle("tau",v==="tau");resize();
   if(v==="tau")shipStart();
-  if(v==="nghieng"){flyTo(new THREE.Vector3(0,55,105),new THREE.Vector3());hint("👆 Chạm vào một hành tinh để bay tới · kéo để xoay · chụm 2 ngón để phóng to");}
-  if(v==="tren"){flyTo(new THREE.Vector3(0,150,.1),new THREE.Vector3());hint("Nhìn từ trên xuống: hành tinh ở gần Mặt Trời chạy nhanh hơn hành tinh ở xa");say("Nhìn từ trên xuống. Hành tinh ở gần Mặt Trời chạy nhanh hơn hành tinh ở xa.");}
+  if(v==="nghieng"){flyTo(new THREE.Vector3(0,55,105),new THREE.Vector3());hint(TAY3D.on?HINT_CAM:"👆 Chạm vào một hành tinh để bay tới · kéo để xoay · chụm 2 ngón để phóng to");}
+  if(v==="tren"){flyTo(new THREE.Vector3(0,150,.1),new THREE.Vector3());hint("Nhìn từ trên xuống: hành tinh ở gần Mặt Trời chạy nhanh hơn hành tinh ở xa");say("Nhìn từ trên xuống. Hành tinh ở gần Mặt Trời chạy nhanh hơn hành tinh ở xa. Nhìn nghiêng con sẽ thấy mỗi quỹ đạo còn nghiêng một chút, không nằm cùng một mặt phẳng đâu.");}
   if(v==="pov"){hint("Con đang đứng trên Trái Đất nhìn về phía Mặt Trời");
     info("🌍 Đứng ở Trái Đất","Earth view","Từ Trái Đất, ta thấy Mặt Trời và các hành tinh trôi qua trên nền trời sao. Trái Đất vừa tự quay vừa bay quanh Mặt Trời, nên bầu trời thay đổi theo từng ngày, từng mùa.");}
   if(v==="thienha"){flyTo(new THREE.Vector3(-70,-5,150),new THREE.Vector3(-22,-38,0));hint("Mặt Trời kéo cả gia đình hành tinh lao đi trong dải Ngân Hà");
     if(spI<2){spI=2;$("b-speed").textContent=SPEEDS[spI][0];}
-    info("🌌 Bay trong Ngân Hà","Milky Way","Hệ Mặt Trời không đứng yên! Mặt Trời kéo tất cả hành tinh lao đi với tốc độ 828.000 km mỗi giờ quanh tâm dải Ngân Hà. Vì thế đường bay của mỗi hành tinh là một vòng xoắn như lò xo. Đi hết một vòng Ngân Hà mất 230 triệu năm.");}
+    info("🌌 Bay trong Ngân Hà","Milky Way","Hệ Mặt Trời không đứng yên! Mặt Trời kéo tất cả hành tinh lao đi với tốc độ 828.000 km mỗi giờ quanh tâm dải Ngân Hà, nên đường bay của mỗi hành tinh là một vòng xoắn như lò xo. Đi hết một vòng Ngân Hà mất 230 triệu năm. Con để ý nhé: các quỹ đạo cũng không nằm cùng một mặt phẳng, mỗi hành tinh nghiêng một chút, và chính Mặt Trời cũng lắc lư nhẹ vì bị Sao Mộc kéo.");}
 }
 document.querySelectorAll("#views .btn").forEach(b=>b.onclick=()=>{touch();setView(b.dataset.v);});
 
@@ -452,9 +462,9 @@ function shipStart(){
   ship.pos.copy(tmp).addScaledVector(out,5).add(new THREE.Vector3(0,1.2,0));
   const eu=new THREE.Euler().setFromQuaternion(shipLook(tmp),"YXZ");ship.yaw=eu.y;ship.pitch=eu.x;
   fly.on=false;ship.dest=null;ship.arrived=false;ship.spd=0;ship.warp=false;$("s-warp").classList.remove("on");
-  $("s-dest").textContent="👨‍🚀 Chọn nơi muốn tới ở hàng dưới";$("s-dist").textContent="Kéo màn hình để nhìn quanh · giữ 🔥 Ga để tự lái";
+  $("s-dest").textContent="👨‍🚀 Chọn nơi muốn tới ở hàng dưới";$("s-dist").textContent=TAY3D.on?"🙌 Giơ hai tay để tăng ga · dang rộng tay = siêu tốc · 🤏 chụm kéo để quay mũi tàu":"Kéo màn hình để nhìn quanh · giữ 🔥 Ga để tự lái";
   $("s-note").textContent="Cả hệ Mặt Trời đang lao đi 230 km mỗi giây quanh Ngân Hà";
-  say("Chào chỉ huy! Con đang ngồi trong buồng lái tàu vũ trụ, ngay cạnh Trái Đất. Chọn một hành tinh ở hàng dưới, tàu sẽ đưa con tới đó.");
+  say("Chào chỉ huy! Con đang ngồi trong buồng lái tàu vũ trụ, ngay cạnh Trái Đất. "+(TAY3D.on?"Chỉ tay vào một hành tinh ở hàng dưới và giữ yên, tàu sẽ đưa con tới đó. Hoặc giơ hai tay lên để tự lái.":"Chọn một hành tinh ở hàng dưới, tàu sẽ đưa con tới đó."));
 }
 function shipGo(id){
   const b=BY[id];ship.dest=b;ship.arrived=false;closeCard();wpos(b,ship.last);
@@ -499,7 +509,7 @@ function shipTick(dt,now){
     camera.rotation.set(ship.pitch,ship.yaw,0,"YXZ");camera.getWorldDirection(tmp);ship.pos.addScaledVector(tmp,ship.spd*dt);
     ship.streak+=((ship.thr&&ship.warp?1:0)-ship.streak)*.08;
     if(ship.pos.length()>190)ship.pos.setLength(190);
-    $("s-dist").textContent=ship.spd>.5?"Đang bay · "+(ship.warp?"⚡ SIÊU TỐC":"tốc độ thường")+" · cách Mặt Trời "+Math.round(realR(Math.hypot(ship.pos.x,ship.pos.z))).toLocaleString("vi-VN")+" triệu km":"Kéo màn hình để nhìn quanh · giữ 🔥 Ga để tự lái";
+    $("s-dist").textContent=ship.spd>.5?"Đang bay · "+(ship.warp?"⚡ SIÊU TỐC":"tốc độ thường")+" · cách Mặt Trời "+Math.round(realR(Math.hypot(ship.pos.x,ship.pos.z))).toLocaleString("vi-VN")+" triệu km":(TAY3D.on?"🙌 Giơ hai tay để tăng ga · dang rộng tay = siêu tốc · 🤏 chụm kéo để quay mũi tàu":"Kéo màn hình để nhìn quanh · giữ 🔥 Ga để tự lái");
   }
   camera.position.copy(ship.pos);
   /* rung nhẹ khi tàu chạy + mở rộng góc nhìn khi siêu tốc */
@@ -535,10 +545,45 @@ canvas.addEventListener("pointerdown",e=>{down={x:e.clientX,y:e.clientY,t:perfor
 canvas.addEventListener("pointerup",e=>{
   if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y);const d=down;down=null;
   if(moved>8||performance.now()-d.t>600)return;
-  ptr.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ptr,camera);
-  if(sub==="layers"||sub==="atmo"){const hit=ray.intersectObjects(cutL.map(c=>c.m))[0];if(hit){pickLayer(cutL.findIndex(c=>c.m===hit.object));}return;}
-  const hit=ray.intersectObjects(picks)[0];if(hit)select(hit.object.userData.id);
+  tapAt(e.clientX,e.clientY);
 });
+function hitAt(x,y){
+  ptr.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(ptr,camera);
+  if(sub==="layers"||sub==="atmo"){const hit=ray.intersectObjects(cutL.map(c=>c.m))[0];return hit?{layer:cutL.findIndex(c=>c.m===hit.object)}:null;}
+  const hit=ray.intersectObjects(picks)[0];return hit?{id:hit.object.userData.id}:null;
+}
+function tapAt(x,y){const h=hitAt(x,y);if(!h)return;if(h.layer!==undefined)pickLayer(h.layer);else if(!(sel&&sel.id===h.id&&view!=="tau"))select(h.id);}
+
+/* ================= ĐIỀU KHIỂN BẰNG TAY QUA CAMERA ================= */
+function orbitBy(dx,dy){
+  const o=camera.position.clone().sub(ctl.target),sp=new THREE.Spherical().setFromVector3(o);
+  sp.theta-=dx*.006;sp.phi=clamp(sp.phi-dy*.006,.12,Math.PI-.12);o.setFromSpherical(sp);camera.position.copy(ctl.target).add(o);
+}
+function zoomBy(r){const o=camera.position.clone().sub(ctl.target);o.setLength(clamp(o.length()/r,ctl.minDistance,ctl.maxDistance));camera.position.copy(ctl.target).add(o);}
+const HINT_CAM="☝️ Chỉ tay vào hành tinh, giữ yên để bay tới · 🤏 chụm ngón rồi kéo để xoay · hai tay chụm kéo ra để phóng to";
+let camOff=false;try{camOff=localStorage.getItem("cam3d_off")==="1";}catch(e){}
+async function camStart(){
+  const ok=await TAY3D.start({fake:!!window.__T3FAKE,label:"👨‍🚀 Chỉ huy",cls:"space",canvas,active:touch,
+    drag(dx,dy){ if(view==="pov")return;
+      if(view==="tau"){if(ship.dest&&!ship.arrived)return;if(ship.arrived){ship.dest=null;ship.arrived=false;}ship.yaw-=dx*.0035;ship.pitch=clamp(ship.pitch-dy*.0035,-1.3,1.3);return;}
+      fly.on=false;orbitBy(dx,dy);},
+    zoom(r){if(view==="tau"||view==="pov")return;fly.on=false;zoomBy(r);},
+    hover(x,y){return !!hitAt(x,y);},
+    tap(x,y){tapAt(x,y);},
+    both(on,spread){ if(view!=="tau"||(ship.dest&&!ship.arrived)){if(ship.handThr){ship.handThr=false;ship.thr=false;$("s-thr").classList.remove("on");}return;}
+      if(on&&!ship.handThr){if(ship.arrived){ship.dest=null;ship.arrived=false;closeCard();$("s-dest").textContent="👨‍🚀 Con đang tự lái";document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));}
+        say("Tăng ga!");}
+      ship.handThr=on;ship.thr=on;$("s-thr").classList.toggle("on",on);
+      if(on){ship.warp=spread>.55;$("s-warp").classList.toggle("on",ship.warp);}}});
+  $("b-cam").classList.toggle("on",ok);
+  if(ok){document.body.classList.add("cam");if(!$("hint").hidden&&view==="nghieng")hint(HINT_CAM);}
+  return ok;
+}
+$("b-cam").onclick=async()=>{touch();
+  if(TAY3D.on){TAY3D.stop();document.body.classList.remove("cam");$("b-cam").classList.remove("on");camOff=true;try{localStorage.setItem("cam3d_off","1");}catch(e){}return;}
+  camOff=false;try{localStorage.removeItem("cam3d_off");}catch(e){}
+  if(!await camStart())hint("Không mở được camera — kiểm tra quyền Camera của trình duyệt rồi bấm 📷 lại nhé");};
+if(!camOff)camStart();
 /* thanh chọn nhanh */
 for(const b of BODIES){const c=el("button","chip");c.dataset.id=b.id;const i=el("i");i.style.background=`radial-gradient(circle at 35% 30%,#fff8,${b.c} 45%,#000 130%)`;c.append(i,document.createTextNode(b.vi));c.onclick=()=>select(b.id);$("chips").appendChild(c);}
 /* nhãn tên */
@@ -566,13 +611,14 @@ function frame(){
     b.mesh.rotation.y=b.rot;if(b.clouds)b.clouds.rotation.y=b.rot*1.08+now/90000;if(b.flares)b.flares.rotation.y=b.rot;
   }
   /* mặt Mặt Trời sôi */
+  {const j=BY.jupiter,a=j.ang+(j.P?days/j.P*6.283:0);BY.sun.piv.position.set(-Math.cos(a)*.55,0,Math.sin(a)*.55);}
   sunOff+=dt*.006;BY.sun.mat.map.offset.x=sunOff;BY.sun.glow.material.rotation+=dt*.03;BY.sun.glow.scale.setScalar(BY.sun.r*(5.2+Math.sin(now/600)*.18));
   if(window.__belt)window.__belt.rotation.y-=sp*dt/1500*6.283;
   /* bay trong Ngân Hà: vệt xoắn phía sau mỗi thiên thể */
   if(view==="thienha"){
     const N=TRN(),stepT=5,stepD=.62;
     for(const b of BODIES){if(!b.trail)continue;const a=b.trail.geometry.attributes.position;
-      for(let k=0;k<N;k++){if(b.d)place(b,days-k*stepT,v3);else v3.set(0,0,0);a.setXYZ(k,v3.x-TRAVEL.x*k*stepD,v3.y-TRAVEL.y*k*stepD,v3.z-TRAVEL.z*k*stepD);}
+      for(let k=0;k<N;k++){if(b.d){place(b,days-k*stepT,v3);v3.applyEuler(b.incE);}else v3.set(0,0,0);a.setXYZ(k,v3.x-TRAVEL.x*k*stepD,v3.y-TRAVEL.y*k*stepD,v3.z-TRAVEL.z*k*stepD);}
       a.needsUpdate=true;}
   }
   sys.updateMatrixWorld(true);
@@ -616,7 +662,7 @@ setTimeout(()=>{$("load").hidden=true;},3500);
 GioiHan.init({isPlaying:()=>performance.now()-lastAct<30000});
 frame();
 setTimeout(()=>{if(!sel&&view==="nghieng")say("Chào mừng nhà du hành! Đây là hệ Mặt Trời. Chạm vào một hành tinh để bay tới nhé!");},1200);
-window.VT={ship,shipGo,camera,ctl,THREE,findVN,get fly(){return fly;},select,setView,startCut,startSurf,pickLayer,BODIES,get state(){return {view,sel:sel&&sel.id,sub,layerI,days};}};
+window.VT={tapAt,hitAt,ship,shipGo,camera,ctl,THREE,findVN,get fly(){return fly;},select,setView,startCut,startSurf,pickLayer,BODIES,get state(){return {view,sel:sel&&sel.id,sub,layerI,days};}};
 </script>
 </body>
 </html>

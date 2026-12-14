@@ -34,6 +34,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .dot.on::before{background:var(--gold);border-color:#fff}
 .dot.done::before{border-color:var(--gold)}
 @keyframes pu{0%{box-shadow:0 0 0 0 rgba(47,214,163,.7)}100%{box-shadow:0 0 0 16px rgba(47,214,163,0)}}
+body.cam .dot{width:64px;height:64px;margin:-32px 0 0 -32px}
+body.cam .dot::before{inset:16px}
 #card{position:fixed;z-index:6;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;
   right:10px;top:64px;width:min(340px,40vw);max-height:calc(100vh - 150px);overflow:auto;touch-action:pan-y}
 #card img{height:120px;width:auto;max-width:100%;object-fit:contain;align-self:center;filter:drop-shadow(0 6px 12px rgba(0,0,0,.5))}
@@ -69,6 +71,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   <button class="btn" id="b-split">🧩 Tách lớp</button>
   <button class="btn" id="b-quiz">🎯 Đố vui</button>
   <button class="btn" id="b-voice">🔊</button>
+  <button class="btn" id="b-cam" aria-label="Bật tắt camera">📷</button>
 </div>
 <div id="quiz" hidden></div>
 <div id="hint">👆 Kéo để xoay nghiêng · chạm vào chấm tròn để tìm hiểu · bấm các lớp bên dưới để bóc</div>
@@ -76,6 +79,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 <div id="dots"></div>
 <div id="layers"></div>
 
+<script src="tay.js"></script>
+<script src="tay3d.js"></script>
 <script src="nhac.js"></script>
 <script src="giong.js?v=3"></script>
 <script src="gioihan.js"></script>
@@ -237,6 +242,28 @@ function answer(p){
 }
 function endQuiz(){quiz=null;$("quiz").hidden=true;$("b-quiz").classList.remove("on");dots.forEach(o=>o.d.classList.remove("on"));}
 
+/* ================= ĐIỀU KHIỂN BẰNG TAY QUA CAMERA ================= */
+function orbitBy(dx,dy){
+  const o=camera.position.clone().sub(ctl.target),sp=new THREE.Spherical().setFromVector3(o);
+  sp.theta=clamp(sp.theta-dx*.006,ctl.minAzimuthAngle,ctl.maxAzimuthAngle);sp.phi=clamp(sp.phi-dy*.006,ctl.minPolarAngle,ctl.maxPolarAngle);
+  o.setFromSpherical(sp);camera.position.copy(ctl.target).add(o);
+}
+function zoomBy(r){const o=camera.position.clone().sub(ctl.target);o.setLength(clamp(o.length()/r,ctl.minDistance,ctl.maxDistance));camera.position.copy(ctl.target).add(o);}
+const HINT_CAM="☝️ Chỉ tay vào chấm tròn hoặc nút, giữ yên để chọn · 🤏 chụm ngón rồi kéo để xoay · hai tay chụm kéo ra để phóng to";
+let camOff=false;try{camOff=localStorage.getItem("cam3d_off")==="1";}catch(e){}
+async function camStart(){
+  const ok=await TAY3D.start({fake:!!window.__T3FAKE,label:"🔬 Nhà khoa học",cls:"dino",canvas,active:touch,
+    drag(dx,dy){camGoal=null;orbitBy(dx,dy);},zoom(r){camGoal=null;zoomBy(r);}});
+  $("b-cam").classList.toggle("on",ok);
+  if(ok){document.body.classList.add("cam");$("hint").textContent=HINT_CAM;}
+  return ok;
+}
+$("b-cam").onclick=async()=>{audio();touch();
+  if(TAY3D.on){TAY3D.stop();document.body.classList.remove("cam");$("b-cam").classList.remove("on");try{localStorage.setItem("cam3d_off","1");}catch(e){}return;}
+  try{localStorage.removeItem("cam3d_off");}catch(e){}
+  if(!await camStart()){$("hint").hidden=false;$("hint").textContent="Không mở được camera — kiểm tra quyền Camera của trình duyệt rồi bấm 📷 lại nhé";}};
+if(!camOff)camStart();
+
 /* ================= VÒNG LẶP ================= */
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?40:38;camera.updateProjectionMatrix();
   /* màn dọc: lùi xa cho vừa cả con */
@@ -281,7 +308,7 @@ setTimeout(()=>{$("load").hidden=true;},4000);
 GioiHan.init({isPlaying:()=>performance.now()-lastAct<30000});
 setStage(0,false);frame();
 setTimeout(()=>say("Chào nhà khoa học nhí! Đây là khủng long bạo chúa. Chạm vào chấm tròn để tìm hiểu, hoặc bấm các lớp bên dưới để bóc da, xem cơ, xương và nội tạng."),1000);
-window.GP={setStage,pick,LAYERS,camera,ctl,get state(){return {stage,split,cur:cur&&cur.en,quiz:quiz&&{n:quiz.n,ok:quiz.ok,p:quiz.p&&quiz.p.en},stars};},startQuiz,answer};
+window.GP={orbitBy,zoomBy,setStage,pick,LAYERS,camera,ctl,get state(){return {stage,split,cur:cur&&cur.en,quiz:quiz&&{n:quiz.n,ok:quiz.ok,p:quiz.p&&quiz.p.en},stars};},startQuiz,answer};
 </script>
 </body>
 </html>

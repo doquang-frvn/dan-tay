@@ -48,6 +48,7 @@ function pick(x,y){
   return el;
 }
 function blocked(){
+  if(S.always)return false;      /* trò 3D: lúc nào cũng điều khiển bằng tay */
   try{if(S.block&&S.block())return true;}catch(e){}
   try{if(window.GioiHan&&GioiHan.playing&&GioiHan.playing())return true;}catch(e){}
   return false;
@@ -124,6 +125,7 @@ window.TAY={
   on,set,camera,HOLD,
   feed(pts,opt){S.pts=(pts||[]).filter(p=>p&&isFinite(p.x)&&isFinite(p.y));S.t=performance.now();S.draw=!opt||opt.draw!==false;},
   block(fn){S.block=fn;},
+  always(v){S.always=!!v;},
   auto(fn){if(!on())return;const go=()=>setTimeout(()=>{try{fn();}catch(e){}},350);
     if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();}
 };
