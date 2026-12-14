@@ -249,11 +249,11 @@ function orbitBy(dx,dy){
   o.setFromSpherical(sp);camera.position.copy(ctl.target).add(o);
 }
 function zoomBy(r){const o=camera.position.clone().sub(ctl.target);o.setLength(clamp(o.length()/r,ctl.minDistance,ctl.maxDistance));camera.position.copy(ctl.target).add(o);}
-const HINT_CAM="☝️ Chỉ tay vào chấm tròn hoặc nút, giữ yên để chọn · 🤏 chụm ngón rồi kéo để xoay · hai tay chụm kéo ra để phóng to";
+const HINT_CAM="☝️ Chỉ vào chấm tròn hoặc nút, giữ yên để chọn · 🙌 hai tay xòe kéo ra = phóng to, thu lại = thu nhỏ · 🤏 chụm ngón kéo = xoay";
 let camOff=false;try{camOff=localStorage.getItem("cam3d_off")==="1";}catch(e){}
 async function camStart(){
   const ok=await TAY3D.start({fake:!!window.__T3FAKE,label:"🔬 Nhà khoa học",cls:"dino",canvas,active:touch,
-    drag(dx,dy){camGoal=null;orbitBy(dx,dy);},zoom(r){camGoal=null;zoomBy(r);}});
+    drag(dx,dy){camGoal=null;orbitBy(dx,dy);},zoom(r){camGoal=null;zoomBy(r);},spread(r){camGoal=null;zoomBy(r);}});
   $("b-cam").classList.toggle("on",ok);
   if(ok){document.body.classList.add("cam");$("hint").textContent=HINT_CAM;}
   return ok;

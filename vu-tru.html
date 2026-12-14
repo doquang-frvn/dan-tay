@@ -462,9 +462,9 @@ function shipStart(){
   ship.pos.copy(tmp).addScaledVector(out,5).add(new THREE.Vector3(0,1.2,0));
   const eu=new THREE.Euler().setFromQuaternion(shipLook(tmp),"YXZ");ship.yaw=eu.y;ship.pitch=eu.x;
   fly.on=false;ship.dest=null;ship.arrived=false;ship.spd=0;ship.warp=false;$("s-warp").classList.remove("on");
-  $("s-dest").textContent="👨‍🚀 Chọn nơi muốn tới ở hàng dưới";$("s-dist").textContent=TAY3D.on?"🙌 Giơ hai tay để tăng ga · dang rộng tay = siêu tốc · 🤏 chụm kéo để quay mũi tàu":"Kéo màn hình để nhìn quanh · giữ 🔥 Ga để tự lái";
+  $("s-dest").textContent="👨‍🚀 Chọn nơi muốn tới ở hàng dưới";$("s-dist").textContent=TAY3D.on?"🙌 Hai tay như cầm vô lăng là tàu bay · nghiêng tay = rẽ · tay cao/thấp = lên/xuống · dang rộng = siêu tốc":"Kéo màn hình để nhìn quanh · giữ 🔥 Ga để tự lái";
   $("s-note").textContent="Cả hệ Mặt Trời đang lao đi 230 km mỗi giây quanh Ngân Hà";
-  say("Chào chỉ huy! Con đang ngồi trong buồng lái tàu vũ trụ, ngay cạnh Trái Đất. "+(TAY3D.on?"Chỉ tay vào một hành tinh ở hàng dưới và giữ yên, tàu sẽ đưa con tới đó. Hoặc giơ hai tay lên để tự lái.":"Chọn một hành tinh ở hàng dưới, tàu sẽ đưa con tới đó."));
+  say("Chào chỉ huy! Con đang ngồi trong buồng lái tàu vũ trụ, ngay cạnh Trái Đất. "+(TAY3D.on?"Chỉ tay vào một hành tinh ở hàng dưới và giữ yên, tàu sẽ đưa con tới đó. Hoặc giơ hai tay như cầm vô lăng để tự lái: nghiêng tay để rẽ, dang rộng tay để bay siêu tốc.":"Chọn một hành tinh ở hàng dưới, tàu sẽ đưa con tới đó."));
 }
 function shipGo(id){
   const b=BY[id];ship.dest=b;ship.arrived=false;closeCard();wpos(b,ship.last);
@@ -506,10 +506,11 @@ function shipTick(dt,now){
   }else{
     /* tự lái: giữ Ga để bay thẳng theo hướng đang nhìn */
     const want=ship.thr?(ship.warp?70:12):0;ship.spd+=(want-ship.spd)*.06;moving=ship.spd;
+    if(ship.handThr&&ship.steer){const t=ship.steer.t,l=ship.steer.l;ship.yaw+=t*Math.abs(t)*1.5*dt;ship.pitch=clamp(ship.pitch+l*Math.abs(l)*1.0*dt,-1.25,1.25);}
     camera.rotation.set(ship.pitch,ship.yaw,0,"YXZ");camera.getWorldDirection(tmp);ship.pos.addScaledVector(tmp,ship.spd*dt);
     ship.streak+=((ship.thr&&ship.warp?1:0)-ship.streak)*.08;
     if(ship.pos.length()>190)ship.pos.setLength(190);
-    $("s-dist").textContent=ship.spd>.5?"Đang bay · "+(ship.warp?"⚡ SIÊU TỐC":"tốc độ thường")+" · cách Mặt Trời "+Math.round(realR(Math.hypot(ship.pos.x,ship.pos.z))).toLocaleString("vi-VN")+" triệu km":(TAY3D.on?"🙌 Giơ hai tay để tăng ga · dang rộng tay = siêu tốc · 🤏 chụm kéo để quay mũi tàu":"Kéo màn hình để nhìn quanh · giữ 🔥 Ga để tự lái");
+    $("s-dist").textContent=ship.spd>.5?"Đang bay · "+(ship.warp?"⚡ SIÊU TỐC":"tốc độ thường")+" · cách Mặt Trời "+Math.round(realR(Math.hypot(ship.pos.x,ship.pos.z))).toLocaleString("vi-VN")+" triệu km":(TAY3D.on?"🙌 Hai tay như cầm vô lăng là tàu bay · nghiêng tay = rẽ · tay cao/thấp = lên/xuống · dang rộng = siêu tốc":"Kéo màn hình để nhìn quanh · giữ 🔥 Ga để tự lái");
   }
   camera.position.copy(ship.pos);
   /* rung nhẹ khi tàu chạy + mở rộng góc nhìn khi siêu tốc */
@@ -560,7 +561,7 @@ function orbitBy(dx,dy){
   sp.theta-=dx*.006;sp.phi=clamp(sp.phi-dy*.006,.12,Math.PI-.12);o.setFromSpherical(sp);camera.position.copy(ctl.target).add(o);
 }
 function zoomBy(r){const o=camera.position.clone().sub(ctl.target);o.setLength(clamp(o.length()/r,ctl.minDistance,ctl.maxDistance));camera.position.copy(ctl.target).add(o);}
-const HINT_CAM="☝️ Chỉ tay vào hành tinh, giữ yên để bay tới · 🤏 chụm ngón rồi kéo để xoay · hai tay chụm kéo ra để phóng to";
+const HINT_CAM="☝️ Chỉ vào hành tinh để bay tới (nó sẽ dừng chờ con) · 🙌 hai tay xòe kéo ra = phóng to, thu lại = thu nhỏ · 🤏 chụm ngón kéo = xoay";
 let camOff=false;try{camOff=localStorage.getItem("cam3d_off")==="1";}catch(e){}
 async function camStart(){
   const ok=await TAY3D.start({fake:!!window.__T3FAKE,label:"👨‍🚀 Chỉ huy",cls:"space",canvas,active:touch,
@@ -568,13 +569,17 @@ async function camStart(){
       if(view==="tau"){if(ship.dest&&!ship.arrived)return;if(ship.arrived){ship.dest=null;ship.arrived=false;}ship.yaw-=dx*.0035;ship.pitch=clamp(ship.pitch-dy*.0035,-1.3,1.3);return;}
       fly.on=false;orbitBy(dx,dy);},
     zoom(r){if(view==="tau"||view==="pov")return;fly.on=false;zoomBy(r);},
-    hover(x,y){return !!hitAt(x,y);},
+    hover(x,y){const h=hitAt(x,y);return h?(h.layer!==undefined?"lop"+h.layer:h.id):null;},
+    spread(r){if(view==="tau"||view==="pov")return;fly.on=false;zoomBy(r);},
     tap(x,y){tapAt(x,y);},
-    both(on,spread){ if(view!=="tau"||(ship.dest&&!ship.arrived)){if(ship.handThr){ship.handThr=false;ship.thr=false;$("s-thr").classList.remove("on");}return;}
-      if(on&&!ship.handThr){if(ship.arrived){ship.dest=null;ship.arrived=false;closeCard();$("s-dest").textContent="👨‍🚀 Con đang tự lái";document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));}
-        say("Tăng ga!");}
+    both(on,spread,tilt,lift){ /* vô lăng: hai tay mở = bay, nghiêng tay = rẽ, tay cao/thấp = lên/xuống, dang rộng = siêu tốc */
+      if(view!=="tau"||(ship.dest&&!ship.arrived)){if(ship.handThr){ship.handThr=false;ship.thr=false;ship.steer=null;$("s-thr").classList.remove("on");}return;}
+      if(on&&!ship.handThr){if(ship.arrived){ship.dest=null;ship.arrived=false;closeCard();$("s-dest").textContent="👨‍🚀 Con đang cầm lái";document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));}
+        say("Tăng ga! Nghiêng hai tay để rẽ nhé!");}
       ship.handThr=on;ship.thr=on;$("s-thr").classList.toggle("on",on);
-      if(on){ship.warp=spread>.55;$("s-warp").classList.toggle("on",ship.warp);}}});
+      if(on){ship.warp=spread>.6;$("s-warp").classList.toggle("on",ship.warp);
+        ship.steer={t:Math.abs(tilt)>.08?tilt:0,l:Math.abs(lift)>.14?lift:0};}
+      else ship.steer=null;}});
   $("b-cam").classList.toggle("on",ok);
   if(ok){document.body.classList.add("cam");if(!$("hint").hidden&&view==="nghieng")hint(HINT_CAM);}
   return ok;
@@ -601,7 +606,9 @@ function project(p,tag){
 function frame(){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,clock.getDelta()),now=performance.now();
-  const slow=view==="tau"?.08:(sel&&!fly.on)?(sub||spHold?.02:.12):1;      /* đang ngắm một hành tinh / đang lái tàu thì thời gian chậm lại */
+  let slow=view==="tau"?.08:(sel&&!fly.on)?(sub||spHold?.02:.12):1;
+  /* đang giơ tay chỉ: hành tinh gần như đứng yên chờ bé chọn */
+  if(TAY3D.on&&TAY3D.pointing&&view!=="tau"&&view!=="thienha")slow=Math.min(slow,.03);      /* đang ngắm một hành tinh / đang lái tàu thì thời gian chậm lại */
   const sp=SPEEDS[spI][1]*(view==="thienha"?1:slow);
   days+=sp*dt;
   for(const b of BODIES){

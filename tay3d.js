@@ -4,15 +4,17 @@
      ☝️ chỉ ngón trỏ + giữ yên        → chọn (nút bấm do tay.js lo; vật thể 3D thì gọi cb.tap)
      🤏 chụm ngón cái + ngón trỏ, kéo → xoay            (cb.drag(dx,dy))
      🤏🤏 hai tay cùng chụm, kéo ra/vào → phóng to/thu nhỏ (cb.zoom(tỉ lệ))
+     🙌 hai bàn tay XÒE kéo ra xa/lại gần → cb.spread(tỉ lệ)  (phóng to, thu nhỏ — dễ hơn chụm)
      🙌 giơ hai bàn tay mở             → cb.both(true, độ dang rộng 0..1)   (lái tàu: tăng ga)
+   Chọn vật đang DI CHUYỂN: vòng chọn bám theo vật (cb.hover trả về mã của vật).
    Hình của bé hiện trong khung tròn (mũ phi hành gia / nhà khoa học).
    TAY3D.start({label, cls, canvas, drag, zoom, tap, both, active}) · TAY3D.stop() · TAY3D.on
    ============================================================ */
 (function(){
 "use strict";
-const S={on:false,video:null,pip:null,lm:null,stream:null,cb:{},sm:{},pin:{},prev:null,prevD:0,dw:{x:0,y:0,t:0,cool:0},ring:null,lastT:-1,raf:0};
+const S={on:false,video:null,pip:null,lm:null,stream:null,cb:{},sm:{},pin:{},prev:null,prevD:0,prevS:0,dw:{key:null,x:0,y:0,t:0,cool:0},ring:null,lastT:-1,raf:0,lastPoint:0};
 const CSS=`
-.t3-pip{position:fixed;left:12px;bottom:78px;z-index:7;width:124px;text-align:center;pointer-events:none;font:800 13px "Baloo 2",system-ui,sans-serif;color:#fff;text-shadow:0 1px 4px #000}
+.t3-pip{position:fixed;left:12px;bottom:158px;z-index:7;width:124px;text-align:center;pointer-events:none;font:800 13px "Baloo 2",system-ui,sans-serif;color:#fff;text-shadow:0 1px 4px #000}
 .t3-pip .face{width:124px;height:124px;border-radius:50%;overflow:hidden;border:5px solid #fff;box-shadow:0 6px 22px rgba(0,0,0,.6),inset 0 0 0 3px #ff9f43;background:#111;position:relative}
 .t3-pip video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .t3-pip.space .face{border-color:#e9eef7;box-shadow:0 0 0 5px #ff8a3d,0 6px 22px rgba(0,0,0,.6)}
@@ -61,20 +63,35 @@ function process(list,now){
   }else{S.prev=null;S.prevD=0;}
   pinched.forEach((h,i)=>{const g=grabEl(i);g.hidden=false;g.style.left=h.mid.x+"px";g.style.top=h.mid.y+"px";});
   for(let i=pinched.length;i<grabs.length;i++)grabs[i].hidden=true;
-  /* 🙌 hai bàn tay mở */
-  const both=open.length===2&&open.every(h=>h.tip.y<H*.8);
-  if(cb.both){cb.both(both,both?Math.min(1,Math.abs(open[1].tip.x-open[0].tip.x)/W):0);if(both)act();}
+  /* 🙌 hai bàn tay mở như cầm vô lăng: nghiêng = rẽ, cao/thấp = ngóc lên/chúi xuống, dang rộng = siêu tốc */
+  const both=open.length===2&&open.every(h=>h.tip.y<H*.92);
+  if(cb.both){
+    let spread=0,tilt=0,lift=0;
+    if(both){const L=open[0].tip,R=open[1].tip;
+      spread=Math.min(1,Math.abs(R.x-L.x)/W);
+      tilt=Math.max(-1,Math.min(1,(L.y-R.y)/Math.max(140,Math.abs(R.x-L.x))));
+      lift=Math.max(-1,Math.min(1,(H*.5-(L.y+R.y)/2)/(H*.42)));}
+    cb.both(both,spread,tilt,lift);if(both)act();
+  }
+  /* 🙌 hai bàn tay xòe kéo ra/vào = phóng to/thu nhỏ */
+  if(open.length===2){
+    const d=d2(open[0].tip,open[1].tip);
+    if(S.prevS>0&&d>40&&cb.spread){const r=d/S.prevS;if(Math.abs(r-1)>.003){cb.spread(Math.max(.92,Math.min(1.08,r)));act();}}
+    S.prevS=d;
+  }else S.prevS=0;
   /* ☝️ chỉ + giữ yên: nút bấm → tay.js; vật thể 3D → cb.tap */
   const pts=pinched.length?[]:open.map(h=>h.tip);
   if(window.TAY)TAY.feed(pts);
+  if(pts.length)S.lastPoint=now;
   const p=pts.length===1?pts[0]:null,dw=S.dw;let prog=0;
   if(p&&cb.tap&&now>dw.cool){
     const el=document.elementFromPoint(Math.max(0,Math.min(W-1,p.x)),Math.max(0,Math.min(H-1,p.y)));
-    const hit=el===S.cb.canvas&&(!cb.hover||cb.hover(p.x,p.y));
-    if(hit&&d2(p,dw)<46){if(!dw.t)dw.t=now;prog=(now-dw.t)/1200;
-      if(prog>=1){dw.t=0;dw.cool=now+1300;prog=0;cb.tap(p.x,p.y);act();}}
-    else{dw.x=p.x;dw.y=p.y;dw.t=hit?now:0;}
-  }else dw.t=0;
+    /* key = mã vật đang chỉ vào; vật di chuyển vẫn giữ nguyên key nên vòng chọn bám theo */
+    const key=el===S.cb.canvas?(cb.hover?cb.hover(p.x,p.y):"bất kỳ"):null;
+    if(key&&key===dw.key){dw.x=p.x;dw.y=p.y;if(!dw.t)dw.t=now;prog=(now-dw.t)/1100;
+      if(prog>=1){dw.t=0;dw.key=null;dw.cool=now+1300;prog=0;cb.tap(p.x,p.y);act();}}
+    else{dw.key=key;dw.x=p.x;dw.y=p.y;dw.t=key?now:0;}
+  }else{dw.t=0;dw.key=null;}
   if(S.ring){S.ring.hidden=!(prog>0.05);if(prog>0){S.ring.style.left=p.x+"px";S.ring.style.top=p.y+"px";S.ring.style.setProperty("--p",Math.min(100,prog*100)+"%");}}
   if(hs.length)act();
 }
@@ -113,5 +130,5 @@ function stop(){
   S.stream=null;if(S.pip)S.pip.remove();if(S.ring)S.ring.remove();S.pip=S.ring=S.video=null;
   for(const g of grabs)g.hidden=true;if(window.TAY)TAY.feed([]);
 }
-window.TAY3D={start,stop,get on(){return S.on;},_process:process};
+window.TAY3D={start,stop,get on(){return S.on;},get pointing(){return S.on&&performance.now()-S.lastPoint<400;},_process:process};
 })();
