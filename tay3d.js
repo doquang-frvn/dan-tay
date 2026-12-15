@@ -28,6 +28,14 @@ const CSS=`
 `;
 function css(){if(document.getElementById("t3-css"))return;const s=document.createElement("style");s.id="t3-css";s.textContent=CSS;document.head.appendChild(s);}
 const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+/* Bộ lọc One-Euro: tay giữ yên → cực mượt, tay vẩy nhanh → bám theo ngay */
+function euro(){const f={v:null,dv:0,t:0};
+  const al=(c,dt)=>1/(1+1/(6.2832*c*dt));
+  return (v,now)=>{if(f.v===null){f.v=v;f.t=now;return v;}
+    const dt=Math.max(.001,Math.min(.1,(now-f.t)/1000));f.t=now;
+    const dv=(v-f.v)/dt;f.dv+=(dv-f.dv)*al(1.5,dt);
+    f.v+=(v-f.v)*al(.5+.004*Math.abs(f.dv),dt);return f.v;};}
+function euroPt(){const fx=euro(),fy=euro();return (p,now)=>({x:fx(p.x,now),y:fy(p.y,now)});}
 const grabs=[];
 function grabEl(i){while(grabs.length<=i){const d=document.createElement("div");d.className="t3-grab";d.textContent="🤏";d.hidden=true;document.body.appendChild(d);grabs.push(d);}return grabs[i];}
 
@@ -44,9 +52,8 @@ function process(list,now){
   const keys=hs.length===2?["L","R"]:hs.length===1?[hs[0].tip.x<W/2?"L":"R"]:[];
   for(const k of ["L","R"])if(!keys.includes(k)){delete S.sm[k];S.pin[k]=false;}
   hs.forEach((h,i)=>{const k=keys[i];h.k=k;
-    const q=S.sm[k];if(!q)S.sm[k]={tip:{...h.tip},mid:{...h.mid}};
-    else{for(const n of ["tip","mid"]){const d=d2(h[n],q[n]),a=Math.min(.8,Math.max(.22,d/70));q[n].x+=(h[n].x-q[n].x)*a;q[n].y+=(h[n].y-q[n].y)*a;}}
-    h.tip=S.sm[k].tip;h.mid=S.sm[k].mid;
+    if(!S.sm[k])S.sm[k]={tip:euroPt(),mid:euroPt()};
+    h.tip=S.sm[k].tip(h.tip,now);h.mid=S.sm[k].mid(h.mid,now);
     if(!S.pin[k]&&h.pd<.3)S.pin[k]=true;else if(S.pin[k]&&h.pd>.5)S.pin[k]=false;
     h.pinch=S.pin[k];});
   const pinched=hs.filter(h=>h.pinch),open=hs.filter(h=>!h.pinch);
@@ -98,8 +105,13 @@ function process(list,now){
 function loop(){
   S.raf=requestAnimationFrame(loop);
   const v=S.video;if(!S.on||!S.lm||!v||!v.videoWidth||document.hidden||v.currentTime===S.lastT)return;S.lastT=v.currentTime;
-  let r;try{r=S.lm.detectForVideo(v,performance.now());}catch(e){return;}
-  process(r.landmarks||[],performance.now());
+  const now=performance.now();
+  let r;try{r=S.lm.detectForVideo(v,now);}catch(e){return;}
+  let lms=r.landmarks||[];
+  if(lms.length){S.lastLms=lms;S.seen=now;}
+  else if(S.lastLms&&now-S.seen<400)lms=S.lastLms;   /* hụt 1-2 khung hình: giữ tay cũ, không nhảy */
+  else S.lastLms=null;
+  process(lms,now);
 }
 async function start(o){
   if(S.on)return true;
@@ -111,12 +123,12 @@ async function start(o){
   S.ring=document.createElement("div");S.ring.className="t3-ring";S.ring.hidden=true;
   try{
     if(!o.fake){
-      S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:540}},audio:false});
+      S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
       v.srcObject=S.stream;await v.play();
       const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
       const {FilesetResolver,HandLandmarker}=await import(base+"/vision_bundle.mjs");
       const files=await FilesetResolver.forVisionTasks(base+"/wasm");
-      const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2});
+      const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.4,minHandPresenceConfidence:.35,minTrackingConfidence:.35});
       try{S.lm=await HandLandmarker.createFromOptions(files,opt("GPU"));}catch(_){S.lm=await HandLandmarker.createFromOptions(files,opt("CPU"));}
     }
   }catch(e){stop();return false;}

@@ -97,25 +97,37 @@ async function camera(o){
   o=o||{};
   const v=document.createElement("video");v.muted=true;v.playsInline=true;v.setAttribute("playsinline","");v.className=o.cls||"tay-video";
   document.body.prepend(v);
-  const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:540}},audio:false});
+  const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
   v.srcObject=st;await v.play();
   const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
   const {FilesetResolver,HandLandmarker}=await import(base+"/vision_bundle.mjs");
   const files=await FilesetResolver.forVisionTasks(base+"/wasm");
-  const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2});
+  const opt=d=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:d},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.4,minHandPresenceConfidence:.35,minTrackingConfidence:.35});
   let lm;try{lm=await HandLandmarker.createFromOptions(files,opt("GPU"));}catch(_){lm=await HandLandmarker.createFromOptions(files,opt("CPU"));}
-  let lastT=-1;const sm={};
+  let lastT=-1;const sm={};let lastLms=null,seen=0;
+  /* Bộ lọc One-Euro: tay giữ yên → cực mượt, tay vẩy nhanh → bám theo ngay */
+  const euro=()=>{const f={v:null,dv:0,t:0};const al=(c,dt)=>1/(1+1/(6.2832*c*dt));
+    return (v,now)=>{if(f.v===null){f.v=v;f.t=now;return v;}
+      const dt=Math.max(.001,Math.min(.1,(now-f.t)/1000));f.t=now;
+      const dv=(v-f.v)/dt;f.dv+=(dv-f.dv)*al(1.5,dt);
+      f.v+=(v-f.v)*al(.5+.004*Math.abs(f.dv),dt);return f.v;};};
   const tick=()=>{
     requestAnimationFrame(tick);
     if(document.hidden||!v.videoWidth||v.currentTime===lastT)return;lastT=v.currentTime;
-    let r;try{r=lm.detectForVideo(v,performance.now());}catch(e){return;}
+    const now=performance.now();
+    let r;try{r=lm.detectForVideo(v,now);}catch(e){return;}
+    let lms=r.landmarks||[];
+    if(lms.length){lastLms=lms;seen=now;}
+    else if(lastLms&&now-seen<400)lms=lastLms;    /* hụt 1-2 khung hình: giữ tay cũ */
+    else lastLms=null;
     const W=innerWidth,H=innerHeight,s=Math.max(W/v.videoWidth,H/v.videoHeight),ox=(W-v.videoWidth*s)/2,oy=(H-v.videoHeight*s)/2;
-    const pts=(r.landmarks||[]).map((L,i)=>{
+    const pts=lms.map((L,i)=>{
       const p=L[8],x=W-(p.x*v.videoWidth*s+ox),y=p.y*v.videoHeight*s+oy;   /* ảnh soi gương */
-      const k="h"+i,q=sm[k];if(!q){sm[k]={x,y};return {x,y};}
-      const d=Math.hypot(x-q.x,y-q.y),a=Math.min(.8,Math.max(.25,d/60));q.x+=(x-q.x)*a;q.y+=(y-q.y)*a;return {x:q.x,y:q.y};
+      const k="h"+i;if(!sm[k])sm[k]={fx:euro(),fy:euro()};
+      return {x:sm[k].fx(x,now),y:sm[k].fy(y,now)};
     });
-    S.pts=pts;S.t=performance.now();S.draw=true;
+    if(!lms.length)for(const k in sm)delete sm[k];
+    S.pts=pts;S.t=now;S.draw=true;
   };
   tick();
   return v;
